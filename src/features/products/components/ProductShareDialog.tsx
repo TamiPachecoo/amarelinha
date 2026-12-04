@@ -12,15 +12,43 @@ function sellingPrice(product: Product) {
 }
 
 async function buildCatalog(products: Product[]): Promise<File> {
-  const pdf = new jsPDF()
+  const pdf = new jsPDF({ unit: "mm", format: "a4" })
+  const columns = 2
+  const rows = 3
+  const pageSize = columns * rows
+  const margin = 12
+  const gap = 5
+  const padding = 4
+  const cardWidth = (pdf.internal.pageSize.getWidth() - margin * 2 - gap * (columns - 1)) / columns
+  const cardHeight = (pdf.internal.pageSize.getHeight() - margin * 2 - gap * (rows - 1)) / rows
+  const contentWidth = cardWidth - padding * 2
+  const photoHeight = cardHeight - 23
+
   for (const [index, product] of products.entries()) {
-    if (index) pdf.addPage()
-    const title = pdf.splitTextToSize(product.nome, 180) as string[]
-    pdf.setFontSize(18).text(title, 15, 20)
-    const priceY = 23 + title.length * 8
-    pdf.setFontSize(14).text(formatBRL(sellingPrice(product)).replace(/\u00a0/g, " "), 15, priceY)
+    const slot = index % pageSize
+    if (index > 0 && slot === 0) pdf.addPage()
+
+    const x = margin + (slot % columns) * (cardWidth + gap)
+    const y = margin + Math.floor(slot / columns) * (cardHeight + gap)
+    const titleY = y + photoHeight + 8
+    pdf.setDrawColor(225).roundedRect(x, y, cardWidth, cardHeight, 2, 2)
+
+    pdf.setFontSize(11)
+    let title = pdf.splitTextToSize(product.nome, contentWidth) as string[]
+    if (title.length > 2) {
+      pdf.setFontSize(9)
+      title = pdf.splitTextToSize(product.nome, contentWidth) as string[]
+    }
+    if (title.length > 2) {
+      let lastLine = title[1].trimEnd()
+      while (pdf.getTextWidth(lastLine + "...") > contentWidth) lastLine = lastLine.slice(0, -1)
+      title = [title[0], lastLine + "..."]
+    }
+    pdf.text(title, x + padding, titleY)
+    pdf.setFontSize(11).text(formatBRL(sellingPrice(product)).replace(/\u00a0/g, " "), x + padding, y + cardHeight - padding)
+
     if (!product.foto) {
-      pdf.setFontSize(11).text("Produto sem foto", 15, priceY + 10)
+      pdf.setFontSize(10).text("Produto sem foto", x + cardWidth / 2, y + padding + photoHeight / 2, { align: "center" })
       continue
     }
 
@@ -29,7 +57,7 @@ async function buildCatalog(products: Product[]): Promise<File> {
     const bitmap = await createImageBitmap(await response.blob())
     try {
       const canvas = document.createElement("canvas")
-      const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height))
+      const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height))
       canvas.width = Math.max(1, Math.round(bitmap.width * scale))
       canvas.height = Math.max(1, Math.round(bitmap.height * scale))
       const context = canvas.getContext("2d")
@@ -37,8 +65,10 @@ async function buildCatalog(products: Product[]): Promise<File> {
       context.fillStyle = "white"
       context.fillRect(0, 0, canvas.width, canvas.height)
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-      const fit = Math.min(180 / canvas.width, (275 - priceY) / canvas.height)
-      pdf.addImage(canvas.toDataURL("image/jpeg", 0.85), "JPEG", 15, priceY + 8, canvas.width * fit, canvas.height * fit)
+      const fit = Math.min(contentWidth / canvas.width, photoHeight / canvas.height)
+      const width = canvas.width * fit
+      const height = canvas.height * fit
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.85), "JPEG", x + (cardWidth - width) / 2, y + padding + (photoHeight - height) / 2, width, height)
     } finally {
       bitmap.close()
     }
