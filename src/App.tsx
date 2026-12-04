@@ -8,6 +8,7 @@ import { ClienteDetailPage } from "@/pages/ClienteDetailPage"
 import { ClientesPage } from "@/pages/ClientesPage"
 import { CollectionsPage } from "@/pages/CollectionsPage"
 import { DashboardPage } from "@/pages/DashboardPage"
+import { DeliveriesPage } from "@/pages/DeliveriesPage"
 import { FinanceiroPage } from "@/pages/FinanceiroPage"
 import { InventoryPage } from "@/pages/InventoryPage"
 import { LoginPage } from "@/pages/LoginPage"
@@ -45,6 +46,7 @@ function App() {
           <Route path="/malinha-amarelinha/:malinhaId" element={<MalinhaDetailPage />} />
           <Route path="/clientes" element={<ClientesPage />} />
           <Route path="/clientes/:clienteId" element={<ClienteDetailPage />} />
+          <Route path="/entregas" element={<DeliveriesPage />} />
           <Route path="/financeiro" element={<FinanceiroPage />} />
           <Route path="/relatorios" element={<ReportsPage />} />
           <Route path="/configuracoes" element={<SettingsPage />} />

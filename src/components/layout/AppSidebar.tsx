@@ -56,6 +56,7 @@ const navGroups = [
   {
     label: "Vendas",
     items: [
+      { title: "Entregas", url: "/entregas", icon: Truck },
       { title: "Clientes", url: "/clientes", icon: Users },
       { title: "Malinha Amarelinha", url: "/malinha-amarelinha", icon: Briefcase },
     ],

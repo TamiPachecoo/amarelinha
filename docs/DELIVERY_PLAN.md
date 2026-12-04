@@ -15,6 +15,18 @@ A aba **Entregas** apresenta as pendências por cidade e, quando informado, por 
 
 A primeira versão usa a distância digitada pela vendedora. Duas rotas na mesma cidade podem ter quilômetros e datas diferentes. Antes da seleção, a fila mostra o número de paradas. Depois de montar a rota, a tela mostra os quilômetros estimados daquela rota.
 
+## Custo estimado da rota
+
+Informe a distância total em quilômetros e o preço por quilômetro (R$/km). A estimativa multiplica esses valores e apresenta o resultado em reais. Por exemplo, 25 km a R$ 2,40/km custam R$ 60,00.
+
+## Contato do motorista e envio pelo WhatsApp
+
+Cadastre o nome e o WhatsApp do motorista com DDD. Selecione o contato e confira a sequência das paradas antes de abrir a conversa. A mensagem numera os endereços na ordem de entrega, incluindo bairro, cidade e complemento quando disponíveis. A vendedora revisa a mensagem e confirma o envio no WhatsApp.
+
+## Versão para teste
+
+A página **Entregas** já permite estimar o custo e montar a mensagem. Digite um endereço por linha na ordem desejada. Os contatos ficam guardados neste navegador. A fila vinculada às vendas e o acompanhamento das entregas continuam planejados.
+
 ## Regras para implementar
 
 - Vincular a entrega à compra, com uma parada por endereço selecionado para aquela compra.
