@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TrendingDown, TrendingUp, Undo2, Wallet } from "lucide-react"
 
 import { useSalesStore } from "@/features/sales/store/salesStore"
@@ -153,105 +154,110 @@ export function FinanceiroPage() {
         </ResponsiveContainer>
       </div>
 
-      <section aria-labelledby="financeiro-entradas" className="space-y-4">
-        <h2 id="financeiro-entradas" className="font-semibold">Entradas</h2>
-        <div className="rounded-lg border border-border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Data</TableHead>
-                <TableHead>Cliente</TableHead>
-                <TableHead>Forma</TableHead>
-                <TableHead className="text-right">Valor</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {salesNoPeriodo.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
-                    Nenhuma venda neste período.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                salesNoPeriodo.map((sale) => (
-                  <TableRow key={sale.id}>
-                    <TableCell className="text-muted-foreground">{sale.data}</TableCell>
-                    <TableCell className="font-medium text-foreground">
-                      {customerName(sale.clienteId)}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formaPagamentoLabel[sale.formaPagamento]}
-                    </TableCell>
-                    <TableCell className="text-right font-medium">{formatBRL(sale.total)}</TableCell>
-                    <TableCell className="text-right">
-                      {!sale.malinhaId && <Button type="button" variant="outline" size="sm" onClick={() => setEditingSale(sale)}>Editar item</Button>}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => { setCancelFeedback(null); setCancelingSale(sale) }}
-                      >
-                        <Undo2 className="size-4" /> Cancelar
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </section>
+      <Tabs defaultValue="saidas">
+        <TabsList>
+          <TabsTrigger value="saidas">Saídas</TabsTrigger>
+          <TabsTrigger value="entradas">Entradas</TabsTrigger>
+        </TabsList>
 
-      <section aria-labelledby="financeiro-saidas" className="space-y-4">
-        <h2 id="financeiro-saidas" className="font-semibold">Saídas</h2>
-        <CompanyExpenses month={month} />
-        <div className="rounded-lg border border-border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Vencimento</TableHead>
-                <TableHead>Pedido</TableHead>
-                <TableHead>Forma</TableHead>
-                <TableHead className="text-right">Valor</TableHead>
-                <TableHead className="text-right">Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paymentsNoPeriodo.length === 0 ? (
+        <TabsContent value="entradas">
+          <div className="rounded-lg border border-border">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
-                    Nenhum pagamento neste período.
-                  </TableCell>
+                  <TableHead>Data</TableHead>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead>Forma</TableHead>
+                  <TableHead className="text-right">Valor</TableHead>
+                  <TableHead className="text-right">Ações</TableHead>
                 </TableRow>
-              ) : (
-                paymentsNoPeriodo.map((payment) => (
-                  <TableRow key={payment.id}>
-                    <TableCell
-                      className={
-                        isVencidoNaoPago(payment) ? "font-medium text-destructive" : "text-muted-foreground"
-                      }
-                    >
-                      {payment.dataVencimento}
-                    </TableCell>
-                    <TableCell className="font-medium text-foreground">
-                      {orderInfo(payment.purchaseOrderId)}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formaPagamentoFornecedorLabel[payment.formaPagamento]}
-                    </TableCell>
-                    <TableCell className="text-right font-medium">{formatBRL(payment.valor)}</TableCell>
-                    <TableCell className="text-right">
-                      {payment.pago ? "Pago" : isVencidoNaoPago(payment) ? "Vencido" : "Pendente"}
+              </TableHeader>
+              <TableBody>
+                {salesNoPeriodo.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground">
+                      Nenhuma venda neste período.
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </section>
+                ) : (
+                  salesNoPeriodo.map((sale) => (
+                    <TableRow key={sale.id}>
+                      <TableCell className="text-muted-foreground">{sale.data}</TableCell>
+                      <TableCell className="font-medium text-foreground">
+                        {customerName(sale.clienteId)}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {formaPagamentoLabel[sale.formaPagamento]}
+                      </TableCell>
+                      <TableCell className="text-right font-medium">{formatBRL(sale.total)}</TableCell>
+                      <TableCell className="text-right">
+                        {!sale.malinhaId && <Button type="button" variant="outline" size="sm" onClick={() => setEditingSale(sale)}>Editar item</Button>}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => { setCancelFeedback(null); setCancelingSale(sale) }}
+                        >
+                          <Undo2 className="size-4" /> Cancelar
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="saidas" className="space-y-4">
+          <CompanyExpenses month={month} />
+          <div className="rounded-lg border border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Vencimento</TableHead>
+                  <TableHead>Pedido</TableHead>
+                  <TableHead>Forma</TableHead>
+                  <TableHead className="text-right">Valor</TableHead>
+                  <TableHead className="text-right">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paymentsNoPeriodo.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground">
+                      Nenhum pagamento neste período.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  paymentsNoPeriodo.map((payment) => (
+                    <TableRow key={payment.id}>
+                      <TableCell
+                        className={
+                          isVencidoNaoPago(payment) ? "font-medium text-destructive" : "text-muted-foreground"
+                        }
+                      >
+                        {payment.dataVencimento}
+                      </TableCell>
+                      <TableCell className="font-medium text-foreground">
+                        {orderInfo(payment.purchaseOrderId)}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {formaPagamentoFornecedorLabel[payment.formaPagamento]}
+                      </TableCell>
+                      <TableCell className="text-right font-medium">{formatBRL(payment.valor)}</TableCell>
+                      <TableCell className="text-right">
+                        {payment.pago ? "Pago" : isVencidoNaoPago(payment) ? "Vencido" : "Pendente"}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {editingSale && (
         <EditSaleItemDialog key={editingSale.id} sale={editingSale} onClose={() => setEditingSale(null)} onSaved={() => {
