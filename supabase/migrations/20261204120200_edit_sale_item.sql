@@ -36,14 +36,14 @@ begin
     raise exception using errcode = '22023', message = 'Dados da venda inválidos.';
   end if;
 
-  select array_agg(id order by id) into sale_ids from (
+  sale_ids := (select array_agg(id order by id) from (
     select id from public.sales
       where left(id::text, 24) = left(p_sale_id::text, 24)
       order by id for update
-  ) as locked_sales;
+  ) as locked_sales);
 
-  select * into sale from public.sales where id = p_sale_id;
-  if not found or sale.malinha_id is not null then
+  sale := (select item from public.sales as item where id = p_sale_id);
+  if sale.id is null or sale.malinha_id is not null then
     raise exception using errcode = 'P0001', message = 'Venda direta não encontrada.';
   end if;
   if sale.variant_id is distinct from p_expected_variant_id
@@ -60,7 +60,10 @@ begin
     where id in (sale.variant_id, p_variant_id)
     order by id for update;
 
-  select * into strict target from public.product_variants where id = p_variant_id;
+  target := (select item from public.product_variants as item where id = p_variant_id);
+  if target.id is null then
+    raise exception using errcode = 'P0001', message = 'Variante não encontrada.';
+  end if;
   for variant in select * from public.product_variants where id in (sale.variant_id, p_variant_id) loop
     stock_delta := (case when variant.id = sale.variant_id then sale.quantidade else 0 end)
       - (case when variant.id = p_variant_id then p_quantity else 0 end);
@@ -87,7 +90,10 @@ begin
     preco_unitario = p_price,
     total = p_price * p_quantity,
     em_promocao = p_promotion
-  where id = p_sale_id returning * into strict sale;
+  where id = p_sale_id;
+  if not found then
+    raise exception using errcode = '42501', message = 'Não foi possível atualizar a venda.';
+  end if;
   if p_customer_id is distinct from p_expected_customer_id
     or p_date is distinct from p_expected_date
     or p_payment is distinct from p_expected_payment then
@@ -122,11 +128,11 @@ declare
   removed uuid;
 begin
   -- Lock the same sale rows used by edit_sale_item before moving stock.
-  select array_agg(id order by id) into sale_ids from (
+  sale_ids := (select array_agg(id order by id) from (
     select id from public.sales
       where left(id::text, 24) = left(p_sale_id::text, 24)
       order by id for update
-  ) as locked_sales;
+  ) as locked_sales);
 
   if sale_ids is null or not (p_sale_id = any(sale_ids)) then
     raise exception using errcode = 'P0001', message = 'Venda não encontrada.';
