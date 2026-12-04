@@ -1,3 +1,4 @@
+import type { DeliveryAddress } from "@/features/deliveries/types"
 import { create } from "zustand"
 import type { Malinha, MalinhaItem } from "@/features/malinhas/types"
 import type { CreateMalinhaFormValues } from "@/features/malinhas/schemas/malinhaSchema"
@@ -33,6 +34,7 @@ function itemToRow(item: MalinhaItem, malinhaId: string) {
 function malinhaFromRow(row: Record<string, unknown>): Omit<Malinha, "itens"> {
   return {
     id: row.id as string,
+    delivery: (row.delivery as DeliveryAddress | null) ?? undefined,
     numero: row.numero as string,
     clienteId: row.cliente_id as string,
     status: row.status as Malinha["status"],
@@ -48,6 +50,7 @@ function malinhaFromRow(row: Record<string, unknown>): Omit<Malinha, "itens"> {
 function malinhaToRow(malinha: Malinha) {
   return {
     id: malinha.id,
+    ...(malinha.delivery ? { delivery: malinha.delivery } : {}),
     numero: malinha.numero,
     cliente_id: malinha.clienteId,
     status: malinha.status,
@@ -70,7 +73,7 @@ interface FecharMalinhaInput {
 interface MalinhasState {
   malinhas: Malinha[]
   fetchAll: () => Promise<void>
-  createMalinha: (input: CreateMalinhaFormValues) => string
+  createMalinha: (input: CreateMalinhaFormValues, delivery?: DeliveryAddress) => Promise<string | null>
   addItem: (malinhaId: string, input: { productId: string; variantId: string; quantidade: number }) => void
   removeItem: (malinhaId: string, itemId: string) => void
   enviarMalinha: (malinhaId: string) => void
@@ -106,11 +109,12 @@ export const useMalinhasStore = create<MalinhasState>((set, get) => ({
     malinhaCounter = malinhas.length
     set({ malinhas })
   },
-  createMalinha: (input) => {
+  createMalinha: async (input, delivery) => {
     malinhaCounter += 1
     const id = crypto.randomUUID()
     const malinha: Malinha = {
       id,
+      delivery,
       numero: `ML-${String(malinhaCounter).padStart(4, "0")}`,
       clienteId: input.clienteId,
       status: "preparando",
@@ -120,11 +124,12 @@ export const useMalinhasStore = create<MalinhasState>((set, get) => ({
       observacoes: input.observacoes || undefined,
       createdAt: new Date().toISOString(),
     }
+    const { error } = await supabase.from("malinhas").insert(malinhaToRow(malinha))
+    if (error) {
+      console.error("Failed to insert malinha", error)
+      return null
+    }
     set((state) => ({ malinhas: [malinha, ...state.malinhas] }))
-    supabase
-      .from("malinhas")
-      .insert(malinhaToRow(malinha))
-      .then(({ error }) => error && console.error("Failed to insert malinha", error))
     return id
   },
   addItem: (malinhaId, input) => {

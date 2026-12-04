@@ -31,6 +31,9 @@ import {
 } from "@/features/sales/schemas/saleSchema"
 import { formaPagamentoLabel } from "@/features/sales/types"
 
+import type { DeliveryAddress } from "@/features/deliveries/types"
+import { DeliveryOption } from "@/features/deliveries/DeliveryAddressFields"
+
 interface SaleFormProps {
   clienteId?: string
   onSuccess: () => void
@@ -41,6 +44,7 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
   const customers = useCustomersStore((state) => state.customers)
   const products = useProductsStore((state) => state.products)
   const registerSales = useSalesStore((state) => state.registerSales)
+  const [delivery, setDelivery] = useState<DeliveryAddress | null | undefined>()
   const [productCode, setProductCode] = useState("")
   const [items, setItems] = useState<Array<SaleFormValues & { precoUnitario: number; nome: string }>>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -59,6 +63,8 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
     },
   })
 
+  const selectedCustomerId = form.watch("clienteId")
+  const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId)
   const selectedProductId = form.watch("productId")
   const selectedProduct = products.find((p) => p.id === selectedProductId)
   const code = productCode.trim().toLowerCase()
@@ -119,6 +125,10 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
 
   async function saveSale() {
     if (!items.length) return
+    if (delivery === null) {
+      setSubmitError("Selecione ou cadastre um endereço de entrega.")
+      return
+    }
     const available = useProductsStore.getState().products
     for (const item of items) {
       const variant = available.flatMap((product) => product.variants).find((v) => v.id === item.variantId)
@@ -131,13 +141,14 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
     }
     setSubmitError(null)
     setIsSubmitting(true)
-    const result = await registerSales(items.map(({ nome: _nome, ...item }) => item))
+    const result = await registerSales(items.map(({ nome: _nome, ...item }) => item), delivery)
     setIsSubmitting(false)
     if (!result.success) {
       setSubmitError(result.error ?? "Não foi possível registrar a venda.")
       return
     }
     setItems([])
+    setDelivery(undefined)
     form.reset()
     onSuccess()
   }
@@ -152,7 +163,7 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Cliente</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value} disabled={items.length > 0}>
+                <Select onValueChange={(value) => { field.onChange(value); setDelivery(undefined) }} value={field.value} disabled={items.length > 0}>
                   <FormControl>
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="Selecione o cliente" />
@@ -329,6 +340,8 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
             )}
           />
         )}
+
+        <DeliveryOption key={selectedCustomerId} customer={selectedCustomer} delivery={delivery} onChange={setDelivery} />
 
         {submitError && (
           <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">

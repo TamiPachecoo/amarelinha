@@ -1,3 +1,5 @@
+import type { DeliveryAddress } from "@/features/deliveries/types"
+
 export type MalinhaStatus = "preparando" | "com_cliente" | "fechada"
 
 export const malinhaStatusLabel: Record<MalinhaStatus, string> = {
@@ -18,6 +20,7 @@ export interface MalinhaItem {
 }
 
 export interface Malinha {
+  delivery?: DeliveryAddress
   id: string
   numero: string
   clienteId: string

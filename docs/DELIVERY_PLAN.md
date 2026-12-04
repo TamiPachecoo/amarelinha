@@ -25,7 +25,11 @@ Cadastre o nome e o WhatsApp do motorista com DDD. Selecione o contato e confira
 
 ## Versão para teste
 
-A página **Entregas** já permite estimar o custo e montar a mensagem. Digite um endereço por linha na ordem desejada. Os contatos ficam guardados neste navegador. A fila vinculada às vendas e o acompanhamento das entregas continuam planejados.
+Marque **Entrega** ao registrar uma venda ou criar uma malinha. O endereço principal do cadastro vem selecionado quando disponível. A vendedora pode escolher outro endereço ou cadastrar um novo ali mesmo. No perfil da cliente, a seção **Endereços de entrega** guarda endereços como casa, trabalho e família, com um horário preferido por endereço. O endereço e o horário confirmados ficam registrados na venda ou na malinha.
+
+Na página **Entregas**, selecione as entregas na ordem desejada. A mensagem do WhatsApp e a rota do Google Maps usam os endereços confirmados nessa ordem. É possível acrescentar endereços avulsos no fim da rota. A quilometragem continua sendo informada manualmente para a estimativa de custo. Os contatos dos motoristas ficam guardados neste navegador.
+
+A reserva de paradas por rota, o acompanhamento dos estados de entrega e o histórico de novas tentativas continuam planejados.
 
 ## Regras para implementar
 

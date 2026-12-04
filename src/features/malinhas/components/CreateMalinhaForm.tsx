@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 
@@ -25,29 +26,46 @@ import {
   type CreateMalinhaFormValues,
 } from "@/features/malinhas/schemas/malinhaSchema"
 
+import type { DeliveryAddress } from "@/features/deliveries/types"
+import { DeliveryOption } from "@/features/deliveries/DeliveryAddressFields"
+
 interface CreateMalinhaFormProps {
-  onSubmit: (values: CreateMalinhaFormValues) => void
+  onSubmit: (values: CreateMalinhaFormValues, delivery?: DeliveryAddress) => Promise<boolean>
   onCancel: () => void
 }
 
 export function CreateMalinhaForm({ onSubmit, onCancel }: CreateMalinhaFormProps) {
   const customers = useCustomersStore((state) => state.customers)
 
+  const [delivery, setDelivery] = useState<DeliveryAddress | null | undefined>()
+  const [error, setError] = useState("")
+
   const form = useForm<CreateMalinhaFormValues>({
     resolver: zodResolver(createMalinhaSchema),
     defaultValues: { clienteId: "", previsaoDevolucao: "", observacoes: "" },
   })
 
+  const customerId = form.watch("clienteId")
+
+  async function submit(values: CreateMalinhaFormValues) {
+    if (delivery === null) {
+      setError("Selecione ou cadastre um endereço de entrega.")
+      return
+    }
+    setError("")
+    if (!await onSubmit(values, delivery)) setError("Não foi possível criar a malinha. Tente novamente.")
+  }
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <form onSubmit={form.handleSubmit(submit)} noValidate className="space-y-4">
         <FormField
           control={form.control}
           name="clienteId"
           render={({ field }) => (
             <FormItem>
               <FormLabel>Cliente</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
+              <Select onValueChange={(value) => { field.onChange(value); setDelivery(undefined) }} value={field.value}>
                 <FormControl>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Selecione o cliente" />
@@ -94,11 +112,14 @@ export function CreateMalinhaForm({ onSubmit, onCancel }: CreateMalinhaFormProps
           )}
         />
 
+        <DeliveryOption key={customerId} customer={customers.find((customer) => customer.id === customerId)} delivery={delivery} onChange={setDelivery} />
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+
         <div className="flex justify-end gap-3 pt-2">
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancelar
           </Button>
-          <Button type="submit">Criar Malinha</Button>
+          <Button type="submit" disabled={form.formState.isSubmitting}>Criar Malinha</Button>
         </div>
       </form>
     </Form>

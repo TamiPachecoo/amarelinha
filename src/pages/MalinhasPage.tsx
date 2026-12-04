@@ -1,3 +1,4 @@
+import type { DeliveryAddress } from "@/features/deliveries/types"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Briefcase, Plus } from "lucide-react"
@@ -43,10 +44,12 @@ export function MalinhasPage() {
     return customers.find((c) => c.id === id)?.nomeCompleto ?? "—"
   }
 
-  function handleCreate(values: CreateMalinhaFormValues) {
-    const id = createMalinha(values)
+  async function handleCreate(values: CreateMalinhaFormValues, delivery?: DeliveryAddress) {
+    const id = await createMalinha(values, delivery)
+    if (!id) return false
     setDialogOpen(false)
     navigate(`/malinha-amarelinha/${id}`)
+    return true
   }
 
   return (

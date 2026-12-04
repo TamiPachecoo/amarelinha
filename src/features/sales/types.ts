@@ -1,6 +1,9 @@
+import type { DeliveryAddress } from "@/features/deliveries/types"
+
 export type FormaPagamento = "pix" | "dinheiro" | "cartao" | "conta_cliente"
 
 export interface Sale {
+  delivery?: DeliveryAddress
   id: string
   clienteId: string
   productId: string

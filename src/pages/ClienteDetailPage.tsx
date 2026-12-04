@@ -1,3 +1,4 @@
+import { DeliveryAddressFields } from "@/features/deliveries/DeliveryAddressFields"
 import { useState } from "react"
 import { Link, Navigate, useParams } from "react-router-dom"
 import { ArrowLeft, Pencil, Plus, Trash2, Undo2 } from "lucide-react"
@@ -204,17 +205,21 @@ export function ClienteDetailPage() {
             <p className="text-muted-foreground">Instagram: {customer.instagram || "—"}</p>
             <p className="text-muted-foreground">Facebook: {customer.facebook || "—"}</p>
             <p className="text-muted-foreground">CPF: {customer.cpf || "—"}</p>
-            <p className="text-muted-foreground">
+            {customer.endereco?.logradouro && <p className="text-muted-foreground">
               Endereço: {customer.endereco.logradouro}, {customer.endereco.numero}
               {customer.endereco.complemento ? ` — ${customer.endereco.complemento}` : ""} ·{" "}
               {customer.endereco.bairro}, {customer.endereco.cidade}/{customer.endereco.estado} ·
               CEP {customer.endereco.cep}
-            </p>
+            </p>}
             {customer.observacoes && (
               <p className="mt-2 rounded-lg bg-muted p-2 text-muted-foreground">
                 {customer.observacoes}
               </p>
             )}
+            <div className="mt-4 space-y-2 border-t pt-3">
+              <h3 className="font-semibold">Endereços de entrega</h3>
+              <DeliveryAddressFields key={customer.id} customer={customer} />
+            </div>
           </CardContent>
         </Card>
 

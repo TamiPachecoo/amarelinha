@@ -1,3 +1,4 @@
+import type { DeliveryAddress } from "@/features/deliveries/types"
 import { create } from "zustand"
 import type { Sale } from "@/features/sales/types"
 import type { SaleFormValues } from "@/features/sales/schemas/saleSchema"
@@ -9,6 +10,7 @@ import { supabase } from "@/services/supabase"
 function fromRow(row: Record<string, unknown>): Sale {
   return {
     id: row.id as string,
+    delivery: (row.delivery as DeliveryAddress | null) ?? undefined,
     clienteId: row.cliente_id as string,
     productId: row.product_id as string,
     variantId: row.variant_id as string,
@@ -25,6 +27,7 @@ function fromRow(row: Record<string, unknown>): Sale {
 function toRow(sale: Sale) {
   return {
     id: sale.id,
+    ...(sale.delivery ? { delivery: sale.delivery } : {}),
     cliente_id: sale.clienteId,
     product_id: sale.productId,
     variant_id: sale.variantId,
@@ -40,6 +43,7 @@ function toRow(sale: Sale) {
 
 interface RegisterSaleInput extends SaleFormValues {
   precoUnitario: number
+  delivery?: DeliveryAddress
 }
 
 interface RecordSaleWithoutStockChangeInput {
@@ -55,6 +59,7 @@ interface RecordSaleWithoutStockChangeInput {
 
 function buildSale(input: {
   id?: string
+  delivery?: DeliveryAddress
   clienteId: string
   productId: string
   variantId: string
@@ -66,6 +71,7 @@ function buildSale(input: {
 }): Sale {
   return {
     id: input.id ?? crypto.randomUUID(),
+    delivery: input.delivery,
     clienteId: input.clienteId,
     productId: input.productId,
     variantId: input.variantId,
@@ -85,7 +91,7 @@ interface SalesState {
   sales: Sale[]
   fetchAll: () => Promise<void>
   registerSale: (input: RegisterSaleInput) => Promise<{ success: boolean; error?: string }>
-  registerSales: (inputs: RegisterSaleInput[]) => Promise<{ success: boolean; error?: string }>
+  registerSales: (inputs: RegisterSaleInput[], delivery?: DeliveryAddress) => Promise<{ success: boolean; error?: string }>
   editSaleItem: (sale: Sale, changes: SaleItemChanges) => Promise<{ success: boolean; error?: string }>
   cancelSale: (saleId: string) => Promise<{ success: boolean; error?: string }>
   /** Usada pelo fechamento da Malinha Amarelinha: registra a venda sem
@@ -145,13 +151,14 @@ export const useSalesStore = create<SalesState>((set, get) => ({
 
     return { success: true }
   },
-  registerSales: async (inputs) => {
+  registerSales: async (inputs, delivery) => {
     if (!inputs.length) return { success: false, error: "Adicione pelo menos um produto." }
-    if (inputs.length === 1) return get().registerSale(inputs[0])
+    if (inputs.length === 1) return get().registerSale({ ...inputs[0], delivery })
     const groupPrefix = crypto.randomUUID().slice(0, 24)
-    const sales = inputs.map((input) =>
+    const sales = inputs.map((input, index) =>
       buildSale({
         ...input,
+        delivery: index === 0 ? delivery : undefined,
         id: `${groupPrefix}${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`,
       })
     )
