@@ -24,11 +24,12 @@ import { Switch } from "@/components/ui/switch"
 import { useCollectionsStore } from "@/features/collections/store/collectionsStore"
 import { useLocationsStore } from "@/features/locations/store/locationsStore"
 import { ProductForm } from "@/features/products/components/ProductForm"
+import { ProductShareDialog } from "@/features/products/components/ProductShareDialog"
 import { ProductCard } from "@/features/products/components/ProductCard"
 import { useProductsStore } from "@/features/products/store/productsStore"
 import type { ProductFormValues } from "@/features/products/schemas/productSchema"
 import type { Product } from "@/features/products/types"
-import { productSourceTypeLabel } from "@/features/products/types"
+import { productGenderLabel, productSourceTypeLabel } from "@/features/products/types"
 import {
   custoRange,
   formatBRL,
@@ -54,6 +55,7 @@ function buildEditDefaultValues(product: Product): ProductFormValues {
     sku: product.sku,
     categoria: product.categoria,
     marca: product.marca,
+    genero: product.genero,
     precoVenda: product.precoVenda,
     custo: variant?.custo ?? 0,
     cor: variant?.cor ?? "",
@@ -86,6 +88,10 @@ export function ProductsPage() {
   const setPromocao = useProductsStore((state) => state.setPromocao)
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null)
   const [precoPromocionalDraft, setPrecoPromocionalDraft] = useState("")
+  const [productSearch, setProductSearch] = useState("")
+  const [genderFilter, setGenderFilter] = useState(ALL)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [shareOpen, setShareOpen] = useState(false)
   const [sizeFilter, setSizeFilter] = useState(ALL)
   const [colorFilter, setColorFilter] = useState(ALL)
   const [brandFilter, setBrandFilter] = useState(ALL)
@@ -106,19 +112,28 @@ export function ProductsPage() {
   const filteredProducts = useMemo(
     () =>
       products.filter((product) => {
+        const term = productSearch.trim().toLowerCase()
+        const matchesSearch = !term || [product.nome, product.sku, product.origem?.codigoOriginal,
+          ...product.variants.flatMap((variant) => [variant.sku, variant.codigoBarras]),
+        ].some((value) => value?.toLowerCase().includes(term))
         const matchesBrand = brandFilter === ALL || product.marca === brandFilter
         const matchesSize =
           sizeFilter === ALL || product.variants.some((variant) => variant.tamanho === sizeFilter)
         const matchesColor =
           colorFilter === ALL || product.variants.some((variant) => variant.cor === colorFilter)
-        return matchesBrand && matchesSize && matchesColor
+        return matchesSearch && matchesBrand && matchesSize && matchesColor
+          && (genderFilter === ALL || product.genero === genderFilter)
       }),
-    [products, brandFilter, sizeFilter, colorFilter]
+    [products, brandFilter, sizeFilter, colorFilter, genderFilter, productSearch]
   )
 
-  const hasActiveFilters = sizeFilter !== ALL || colorFilter !== ALL || brandFilter !== ALL
+  const selectedProducts = products.filter((product) => selectedIds.includes(product.id))
+  const allVisibleSelected = filteredProducts.length > 0 && filteredProducts.every((product) => selectedIds.includes(product.id))
+  const hasActiveFilters = Boolean(productSearch.trim()) || genderFilter !== ALL || sizeFilter !== ALL || colorFilter !== ALL || brandFilter !== ALL
 
   function clearFilters() {
+    setProductSearch("")
+    setGenderFilter(ALL)
     setSizeFilter(ALL)
     setColorFilter(ALL)
     setBrandFilter(ALL)
@@ -239,7 +254,15 @@ export function ProductsPage() {
 
       {products.length > 0 && (
         <div className="mb-5 rounded-xl border border-border bg-card p-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Input className="mb-3" aria-label="Buscar produtos" placeholder="Buscar por nome, SKU ou código de barras…" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <Select value={genderFilter} onValueChange={setGenderFilter}>
+              <SelectTrigger className="w-full" aria-label="Filtrar produtos por gênero"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Todos os gêneros</SelectItem>
+                {Object.entries(productGenderLabel).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
             <Select value={sizeFilter} onValueChange={setSizeFilter}>
               <SelectTrigger className="w-full" aria-label="Filtrar produtos por tamanho">
                 <SelectValue placeholder="Tamanho" />
@@ -288,6 +311,25 @@ export function ProductsPage() {
         </div>
       )}
 
+      {(filteredProducts.length > 0 || selectedProducts.length > 0) && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {filteredProducts.length > 0 && (
+            <Button variant="outline" onClick={() => {
+              const visible = new Set(filteredProducts.map((product) => product.id))
+              setSelectedIds((ids) => allVisibleSelected ? ids.filter((id) => !visible.has(id)) : [...new Set([...ids, ...visible])])
+            }}>
+              {allVisibleSelected ? "Desmarcar resultados" : "Selecionar resultados"}
+            </Button>
+          )}
+          {selectedProducts.length > 0 && (
+            <>
+              <Button onClick={() => setShareOpen(true)}>Compartilhar no WhatsApp ({selectedProducts.length})</Button>
+              <Button variant="ghost" onClick={() => setSelectedIds([])}>Limpar seleção</Button>
+            </>
+          )}
+        </div>
+      )}
+
       {products.length === 0 ? (
         <EmptyState
           icon={Package}
@@ -299,7 +341,7 @@ export function ProductsPage() {
           <EmptyState
             icon={Package}
             title="Nenhum produto encontrado"
-            description="Não há produtos com essa combinação de tamanho, cor e marca."
+            description="Nenhum produto corresponde aos filtros selecionados."
           />
           <div className="flex justify-center">
             <Button type="button" variant="outline" onClick={clearFilters}>Limpar filtros</Button>
@@ -308,10 +350,21 @@ export function ProductsPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredProducts.map((product) => (
-            <ProductCard key={product.id} product={product} onView={handleOpenProduct} />
+            <div key={product.id} className="space-y-2">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={selectedIds.includes(product.id)} onChange={(event) => {
+                  const checked = event.target.checked
+                  setSelectedIds((ids) => checked ? [...ids, product.id] : ids.filter((id) => id !== product.id))
+                }} />
+                Selecionar {product.nome}
+              </label>
+              <ProductCard product={product} onView={handleOpenProduct} />
+            </div>
           ))}
         </div>
       )}
+
+      {shareOpen && <ProductShareDialog products={selectedProducts} onClose={() => setShareOpen(false)} />}
 
       <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-lg">

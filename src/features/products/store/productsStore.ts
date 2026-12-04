@@ -1,5 +1,6 @@
 import { create } from "zustand"
-import type { Product, ProductSource, ProductVariant } from "@/features/products/types"
+import type { Product, ProductGender, ProductSource, ProductVariant } from "@/features/products/types"
+import { fetchAllPages } from "@/lib/fetchAllPages"
 import { supabase } from "@/services/supabase"
 import {
   createProductImageUrlMap,
@@ -13,6 +14,7 @@ const PRODUCT_COLUMNS = [
   "sku",
   "categoria",
   "marca",
+  "genero",
   "preco_venda",
   "status",
   "foto_url",
@@ -78,6 +80,7 @@ export interface NewProductInput {
   sku: string
   categoria: string
   marca: string
+  genero?: ProductGender
   precoVenda: number
   custo?: number
   cor: string
@@ -93,6 +96,7 @@ export interface UpdateProductInput {
   sku: string
   categoria: string
   marca: string
+  genero?: ProductGender
   precoVenda: number
   custo: number
   cor: string
@@ -162,6 +166,7 @@ function productFromRow(
     sku: row.sku as string,
     categoria: row.categoria as string,
     marca: row.marca as string,
+    genero: (row.genero as ProductGender | undefined) ?? "nao_informado",
     precoVenda: Number(row.preco_venda),
     status: row.status as Product["status"],
     foto: imageUrls.get(imagePath) ?? (row.foto as string) ?? undefined,
@@ -179,6 +184,7 @@ function productToRow(product: Product) {
     sku: product.sku,
     categoria: product.categoria,
     marca: product.marca,
+    genero: product.genero,
     preco_venda: product.precoVenda,
     status: product.status,
     foto: product.foto || null,
@@ -221,6 +227,7 @@ function makeProduct(
     sku: input.sku,
     categoria: input.categoria,
     marca: input.marca,
+    genero: input.genero ?? "nao_informado",
     precoVenda: input.precoVenda,
     status: "ativo",
     foto: input.foto,
@@ -333,8 +340,9 @@ export const useProductsStore = create<ProductsState>((set, get) => ({
   products: [],
   fetchAll: async () => {
     const [productsRes, variantsRes] = await Promise.all([
-      supabase.from("products").select(PRODUCT_COLUMNS).order("created_at", { ascending: false }),
-      supabase.from("product_variants").select("*"),
+      fetchAllPages((from, to) => supabase.from("products").select(PRODUCT_COLUMNS)
+        .order("created_at", { ascending: false }).order("id").range(from, to)),
+      fetchAllPages((from, to) => supabase.from("product_variants").select("*").order("id").range(from, to)),
     ])
     if (productsRes.error) {
       console.error("Failed to fetch products", productsRes.error)
@@ -403,6 +411,7 @@ export const useProductsStore = create<ProductsState>((set, get) => ({
       sku: input.sku,
       categoria: input.categoria,
       marca: input.marca,
+      genero: input.genero ?? existingProduct.genero,
       precoVenda: input.precoVenda,
       foto: input.foto ?? existingProduct.foto,
       variants: [
@@ -416,6 +425,7 @@ export const useProductsStore = create<ProductsState>((set, get) => ({
           estoqueMinimo: input.estoqueMinimo,
           custo: input.custo,
         },
+        ...existingProduct.variants.slice(1),
       ],
     }
 
@@ -438,6 +448,7 @@ export const useProductsStore = create<ProductsState>((set, get) => ({
       sku: input.sku,
       categoria: input.categoria,
       marca: input.marca,
+      genero: updatedProduct.genero,
       preco_venda: input.precoVenda,
     }
     if (imagePath) productUpdate.foto_url = imagePath

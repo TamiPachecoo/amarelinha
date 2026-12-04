@@ -1,3 +1,4 @@
+import { useExpensesStore } from "@/features/financial/store/expensesStore"
 import { useEffect } from "react"
 import { Outlet } from "react-router-dom"
 
@@ -27,6 +28,7 @@ export function AppLayout() {
     useMalinhasStore.getState().fetchAll()
     useSalesStore.getState().fetchAll()
     usePaymentsStore.getState().fetchAll()
+    useExpensesStore.getState().fetchAll()
   }, [])
 
   return (

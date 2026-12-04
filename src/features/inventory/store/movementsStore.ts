@@ -1,4 +1,5 @@
 import { create } from "zustand"
+import { fetchAllPages } from "@/lib/fetchAllPages"
 import { supabase } from "@/services/supabase"
 
 export type MovementType = "entrada" | "venda" | "ajuste" | "malinha"
@@ -34,10 +35,12 @@ interface MovementsState {
 export const useMovementsStore = create<MovementsState>((set) => ({
   movements: [],
   fetchAll: async () => {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAllPages((from, to) => supabase
       .from("inventory_movements")
       .select("*")
       .order("data", { ascending: false })
+      .order("id")
+      .range(from, to))
     if (error) {
       console.error("Failed to fetch inventory movements", error)
       return

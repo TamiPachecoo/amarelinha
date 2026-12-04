@@ -1,6 +1,7 @@
+import type { CompanyExpense } from "@/features/financial/store/expensesStore"
 import { differenceInDays, endOfMonth, format, parseISO, startOfMonth, subMonths } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import type { Product } from "@/features/products/types"
+import type { Product, ProductGender } from "@/features/products/types"
 import type { Sale } from "@/features/sales/types"
 import type { Customer } from "@/features/customers/types"
 import type { PurchaseOrderPayment } from "@/features/financial/types"
@@ -17,13 +18,14 @@ export interface MonthlyFinancials {
 export function monthlyFinancialSeries(
   sales: Sale[],
   payments: PurchaseOrderPayment[],
-  months = 12
+  months = 12,
+  expenses: CompanyExpense[] = []
 ): MonthlyFinancials[] {
   return Array.from({ length: months }, (_, index) => {
     const date = subMonths(new Date(), months - 1 - index)
     const period = { start: startOfMonth(date), end: endOfMonth(date) }
     const receita = receitaNoPeriodo(sales, period)
-    const despesas = despesaNoPeriodo(payments, period)
+    const despesas = despesaNoPeriodo(payments, period, expenses)
     return {
       mes: format(date, "MMM/yy", { locale: ptBR }),
       receita,
@@ -61,6 +63,8 @@ export type GiroStatus = "parado" | "lento" | "girando"
 
 export interface ProductLifespan {
   productId: string
+  genero: ProductGender
+  tamanho?: string
   nome: string
   categoria: string
   marca: string
@@ -98,6 +102,7 @@ export function productLifespanReport(products: Product[], sales: Sale[]): Produ
       nome: product.nome,
       categoria: product.categoria,
       marca: product.marca,
+      genero: product.genero,
       createdAt: product.createdAt,
       diasEmEstoque,
       quantidadeAtual: totalQuantidade(product),
@@ -105,6 +110,30 @@ export function productLifespanReport(products: Product[], sales: Sale[]): Produ
       ultimaVenda,
       status: classifyGiro(diasEmEstoque, quantidadeVendida),
     }
+  })
+}
+
+export function stockTurnoverBySize(products: Product[], sales: Sale[]): ProductLifespan[] {
+  const salesByVariant = new Map<string, Sale[]>()
+  for (const sale of sales) {
+    const entries = salesByVariant.get(sale.variantId) ?? []
+    entries.push(sale)
+    salesByVariant.set(sale.variantId, entries)
+  }
+
+  return products.flatMap((product) => {
+    const bySize = new Map<string, Product["variants"]>()
+    for (const variant of product.variants) {
+      const variants = bySize.get(variant.tamanho) ?? []
+      variants.push(variant)
+      bySize.set(variant.tamanho, variants)
+    }
+    return [...bySize.entries()].flatMap(([tamanho, variants]) => {
+      if (!variants.some((variant) => variant.quantidade > 0)) return []
+      const sizeSales = variants.flatMap((variant) => salesByVariant.get(variant.id) ?? [])
+      const [row] = productLifespanReport([{ ...product, variants }], sizeSales)
+      return [{ ...row, tamanho }]
+    })
   })
 }
 
@@ -119,6 +148,10 @@ export interface PromoSale {
   productId: string
   productNome: string
   clienteNome: string
+  marca: string
+  tamanho: string
+  genero: ProductGender
+  emPromocao: boolean
   data: string
   quantidade: number
   precoOriginal: number
@@ -133,9 +166,9 @@ export function produtosParados(products: Product[], sales: Sale[], minDias = 60
   )
 }
 
-export function promoSalesReport(sales: Sale[], products: Product[], customers: Customer[]): PromoSale[] {
+export function promoSalesReport(sales: Sale[], products: Product[], customers: Customer[], onlyPromotions = true): PromoSale[] {
   return sales
-    .filter((sale) => sale.emPromocao)
+    .filter((sale) => !onlyPromotions || sale.emPromocao)
     .map((sale) => {
       const product = products.find((p) => p.id === sale.productId)
       const customer = customers.find((c) => c.id === sale.clienteId)
@@ -147,6 +180,10 @@ export function promoSalesReport(sales: Sale[], products: Product[], customers: 
         productId: sale.productId,
         productNome: product?.nome ?? "—",
         clienteNome: customer?.nomeCompleto ?? "—",
+        marca: product?.marca ?? "—",
+        tamanho: product?.variants.find((variant) => variant.id === sale.variantId)?.tamanho ?? "—",
+        genero: product?.genero ?? "nao_informado",
+        emPromocao: sale.emPromocao,
         data: sale.data,
         quantidade: sale.quantidade,
         precoOriginal,

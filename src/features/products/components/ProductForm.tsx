@@ -26,6 +26,8 @@ import {
   type ProductFormValues,
 } from "@/features/products/schemas/productSchema"
 
+import { productGenderLabel, type ProductGender } from "@/features/products/types"
+
 interface ProductFormProps {
   defaultValues?: Partial<ProductFormInput>
   submitLabel?: string
@@ -39,6 +41,7 @@ function getDefaultValues(defaultValues?: Partial<ProductFormInput>): ProductFor
     sku: "",
     categoria: "",
     marca: "",
+    genero: "nao_informado",
     precoVenda: undefined,
     custo: undefined,
     cor: "",
@@ -132,6 +135,27 @@ export function ProductForm({
               <FormControl>
                 <Input placeholder="Vestido Floral Manga Curta" {...field} />
               </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="genero"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Gênero</FormLabel>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <FormControl>
+                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {(Object.keys(productGenderLabel) as ProductGender[]).map((gender) => (
+                    <SelectItem key={gender} value={gender}>{productGenderLabel[gender]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <FormMessage />
             </FormItem>
           )}

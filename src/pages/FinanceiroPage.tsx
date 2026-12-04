@@ -1,3 +1,6 @@
+import { EditSaleItemDialog } from "@/features/sales/components/EditSaleItemDialog"
+import { useExpensesStore } from "@/features/financial/store/expensesStore"
+import { CompanyExpenses } from "@/features/financial/components/CompanyExpenses"
 import { useMemo, useState } from "react"
 import { endOfMonth, format, parseISO, startOfMonth, subMonths } from "date-fns"
 import { ptBR } from "date-fns/locale"
@@ -55,17 +58,19 @@ export function FinanceiroPage() {
   const sales = useSalesStore((state) => state.sales)
   const customers = useCustomersStore((state) => state.customers)
   const products = useProductsStore((state) => state.products)
+  const expenses = useExpensesStore((state) => state.expenses)
   const payments = usePaymentsStore((state) => state.payments)
   const orders = usePurchaseOrdersStore((state) => state.orders)
   const suppliers = useSuppliersStore((state) => state.suppliers)
 
   const [month, setMonth] = useState(() => format(new Date(), "yyyy-MM"))
+  const [editingSale, setEditingSale] = useState<Sale | null>(null)
   const [cancelingSale, setCancelingSale] = useState<Sale | null>(null)
   const [cancelFeedback, setCancelFeedback] = useState<string | null>(null)
   const period = useMemo(() => monthPeriod(month), [month])
 
   const receita = receitaNoPeriodo(sales, period)
-  const despesa = despesaNoPeriodo(payments, period)
+  const despesa = despesaNoPeriodo(payments, period, expenses)
   const saldo = receita - despesa
 
   const chartData = useMemo(() => {
@@ -75,10 +80,10 @@ export function FinanceiroPage() {
       return {
         mes: format(date, "MMM/yy", { locale: ptBR }),
         Receita: receitaNoPeriodo(sales, p),
-        Despesas: despesaNoPeriodo(payments, p),
+        Despesas: despesaNoPeriodo(payments, p, expenses),
       }
     })
-  }, [sales, payments])
+  }, [sales, payments, expenses])
 
   const salesNoPeriodo = sales.filter(
     (sale) => parseISO(sale.data) >= period.start && parseISO(sale.data) <= period.end
@@ -186,6 +191,7 @@ export function FinanceiroPage() {
                       </TableCell>
                       <TableCell className="text-right font-medium">{formatBRL(sale.total)}</TableCell>
                       <TableCell className="text-right">
+                        {!sale.malinhaId && <Button type="button" variant="outline" size="sm" onClick={() => setEditingSale(sale)}>Editar item</Button>}
                         <Button
                           type="button"
                           variant="ghost"
@@ -204,7 +210,8 @@ export function FinanceiroPage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="saidas">
+        <TabsContent value="saidas" className="space-y-4">
+          <CompanyExpenses month={month} />
           <div className="rounded-lg border border-border">
             <Table>
               <TableHeader>
@@ -251,6 +258,13 @@ export function FinanceiroPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {editingSale && (
+        <EditSaleItemDialog key={editingSale.id} sale={editingSale} onClose={() => setEditingSale(null)} onSaved={() => {
+          setEditingSale(null)
+          setCancelFeedback("Venda atualizada.")
+        }} />
+      )}
 
       <CancelSaleDialog
         sale={cancelingSale}

@@ -41,6 +41,7 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
   const customers = useCustomersStore((state) => state.customers)
   const products = useProductsStore((state) => state.products)
   const registerSales = useSalesStore((state) => state.registerSales)
+  const [productCode, setProductCode] = useState("")
   const [items, setItems] = useState<Array<SaleFormValues & { precoUnitario: number; nome: string }>>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -60,7 +61,14 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
 
   const selectedProductId = form.watch("productId")
   const selectedProduct = products.find((p) => p.id === selectedProductId)
-  const availableVariants = selectedProduct?.variants.filter((v) => v.quantidade > 0) ?? []
+  const code = productCode.trim().toLowerCase()
+  const matchesCode = (value?: string) => value?.toLowerCase().includes(code) ?? false
+  const availableVariants = selectedProduct?.variants.filter((variant) =>
+    variant.quantidade > 0 && (
+      !code || matchesCode(selectedProduct.sku) || matchesCode(selectedProduct.origem?.codigoOriginal)
+      || matchesCode(variant.sku) || matchesCode(variant.codigoBarras)
+    )
+  ) ?? []
   const emPromocao = form.watch("emPromocao")
   const selectedQuantity = Number(form.watch("quantidade")) || 0
   const previewPrice = emPromocao && Number(form.watch("precoPromocional")) > 0
@@ -164,6 +172,15 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
           />
         )}
 
+        <label className="block space-y-2 text-sm font-medium">
+          Código do produto
+          <Input value={productCode} onChange={(event) => {
+            setProductCode(event.target.value)
+            form.setValue("productId", "")
+            form.setValue("variantId", "")
+          }} placeholder="SKU, código de barras ou código original" />
+        </label>
+
         <FormField
           control={form.control}
           name="productId"
@@ -184,10 +201,13 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
                 </FormControl>
                 <SelectContent>
                   {products
-                    .filter((p) => totalQuantidade(p) > 0)
+                    .filter((product) => totalQuantidade(product) > 0 && (
+                      !code || matchesCode(product.sku) || matchesCode(product.origem?.codigoOriginal)
+                      || product.variants.some((variant) => variant.quantidade > 0 && (matchesCode(variant.sku) || matchesCode(variant.codigoBarras)))
+                    ))
                     .map((product) => (
                       <SelectItem key={product.id} value={product.id}>
-                        {product.nome}
+                        {product.nome} · {product.sku}
                       </SelectItem>
                     ))}
                 </SelectContent>

@@ -1,3 +1,4 @@
+import { useExpensesStore } from "@/features/financial/store/expensesStore"
 import { useCollectionsStore } from "@/features/collections/store/collectionsStore"
 import { useCustomersStore } from "@/features/customers/store/customersStore"
 import { usePaymentsStore } from "@/features/financial/store/paymentsStore"
@@ -22,6 +23,7 @@ export function clearSharedDataState() {
   useMalinhasStore.setState({ malinhas: [] })
   useSalesStore.setState({ sales: [] })
   usePaymentsStore.setState({ payments: [] })
+  useExpensesStore.setState({ expenses: [], expenseLoadError: false })
   useDiagnosticsStore.getState().setLastSuccessfulInventoryRefresh(null)
 }
 
@@ -48,6 +50,7 @@ export async function refreshSharedData() {
     useMalinhasStore.getState().fetchAll(),
     useSalesStore.getState().fetchAll(),
     usePaymentsStore.getState().fetchAll(),
+    useExpensesStore.getState().fetchAll(),
   ]
 
   const results = await Promise.allSettled(refreshTasks)

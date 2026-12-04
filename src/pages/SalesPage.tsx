@@ -1,3 +1,4 @@
+import { EditSaleItemDialog } from "@/features/sales/components/EditSaleItemDialog"
 import { useState } from "react"
 import { CheckCircle2, Plus, ShoppingCart, Undo2 } from "lucide-react"
 
@@ -24,6 +25,7 @@ export function SalesPage() {
   const [createdCustomerId, setCreatedCustomerId] = useState<string | undefined>(undefined)
   const [customerError, setCustomerError] = useState<string | null>(null)
   const [saleSuccess, setSaleSuccess] = useState(false)
+  const [editingSale, setEditingSale] = useState<Sale | null>(null)
   const [cancelingSale, setCancelingSale] = useState<Sale | null>(null)
   const [cancelFeedback, setCancelFeedback] = useState<string | null>(null)
 
@@ -39,7 +41,8 @@ export function SalesPage() {
   }
 
   const createdCustomer = createdCustomerId ? customers.find((c) => c.id === createdCustomerId) : undefined
-  const recentSales = sales.slice(0, 10)
+  const [historyLimit, setHistoryLimit] = useState(10)
+  const recentSales = sales.slice(0, historyLimit)
 
   function customerName(id: string) {
     return customers.find((customer) => customer.id === id)?.nomeCompleto ?? "Cliente"
@@ -92,7 +95,7 @@ export function SalesPage() {
 
       {recentSales.length > 0 && (
         <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
-          <p className="mb-3 font-semibold">Vendas recentes</p>
+          <p className="mb-3 font-semibold">Histórico de vendas</p>
           <ul className="divide-y divide-border">
             {recentSales.map((sale) => (
               <li key={sale.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
@@ -102,7 +105,9 @@ export function SalesPage() {
                     {sale.quantidade} × {productName(sale.productId)} · {formatBRL(sale.total)} · {sale.data}
                   </p>
                 </div>
-                <Button
+                <div className="flex gap-2">
+                  {!sale.malinhaId && <Button type="button" variant="outline" size="sm" onClick={() => setEditingSale(sale)}>Editar item</Button>}
+                  <Button
                   type="button"
                   variant="ghost"
                   size="sm"
@@ -111,9 +116,11 @@ export function SalesPage() {
                 >
                   <Undo2 className="size-4" /> Cancelar
                 </Button>
+                </div>
               </li>
             ))}
           </ul>
+          {sales.length > historyLimit && <Button variant="outline" onClick={() => setHistoryLimit((limit) => limit + 25)}>Ver mais vendas</Button>}
         </div>
       )}
 
@@ -124,6 +131,13 @@ export function SalesPage() {
           <CustomerForm onSubmit={handleNewCustomer} onCancel={() => setNewCustomerOpen(false)} />
         </DialogContent>
       </Dialog>
+
+      {editingSale && (
+        <EditSaleItemDialog key={editingSale.id} sale={editingSale} onClose={() => setEditingSale(null)} onSaved={() => {
+          setEditingSale(null)
+          setCancelFeedback("Venda atualizada.")
+        }} />
+      )}
 
       <CancelSaleDialog
         sale={cancelingSale}

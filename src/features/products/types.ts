@@ -1,3 +1,12 @@
+export const productGenderLabel = {
+  menina: "Menina",
+  menino: "Menino",
+  unissex: "Unissex",
+  nao_informado: "Não informado",
+} as const
+
+export type ProductGender = keyof typeof productGenderLabel
+
 export type ProductStatus = "ativo" | "inativo"
 
 export type ProductSourceType = "catalogo_pdf" | "site" | "excel" | "manual"
@@ -50,6 +59,7 @@ export interface Product {
   sku: string
   categoria: string
   marca: string
+  genero: ProductGender
   precoVenda: number
   status: ProductStatus
   /** Foto principal do produto (data URL). Vem do recorte do catálogo PDF

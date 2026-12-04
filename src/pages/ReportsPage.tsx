@@ -1,4 +1,8 @@
-import { useMemo, useState } from "react"
+import { CollectionPlanning } from "@/features/reports/components/CollectionPlanning"
+import { Button } from "@/components/ui/button"
+import { useExpensesStore } from "@/features/financial/store/expensesStore"
+import { productGenderLabel } from "@/features/products/types"
+import { useId, useMemo, useState } from "react"
 import {
   Bar,
   BarChart,
@@ -47,7 +51,7 @@ import {
 import {
   giroStatusLabel,
   monthlyFinancialSeries,
-  productLifespanReport,
+  stockTurnoverBySize,
   promoSalesReport,
   stockByCategoria,
   type GiroStatus,
@@ -61,10 +65,62 @@ const giroBadgeClass: Record<GiroStatus, string> = {
 
 const ALL = "todos"
 
+const DEFAULT_DIMENSIONS = { marca: ALL, tamanho: ALL, genero: ALL }
+
+type Dimensions = typeof DEFAULT_DIMENSIONS
+
+function matchesDimensions(row: Dimensions, filters: Dimensions) {
+  return (Object.keys(filters) as Array<keyof Dimensions>).every((key) => filters[key] === ALL || row[key] === filters[key])
+}
+
+function ReportDimensions({ rows, value, onChange }: {
+  rows: Dimensions[]
+  value: Dimensions
+  onChange: (value: Dimensions) => void
+}) {
+  const filterId = useId()
+  const fields = [
+    { key: "marca", label: "Marca" },
+    { key: "tamanho", label: "Tamanho" },
+    { key: "genero", label: "Gênero" },
+  ] as const
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      {fields.map(({ key, label }) => (
+        <div key={key} className="space-y-1 text-sm">
+          <label className="font-medium" htmlFor={`${filterId}-${key}`}>{label}</label>
+          <select id={`${filterId}-${key}`} value={value[key]} className="block w-full rounded-md border bg-background p-2" onChange={(event) => onChange({ ...value, [key]: event.target.value })}>
+            <option value={ALL}>Todos</option>
+            {[...new Set(rows.map((row) => row[key]))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })).map((option) => (
+              <option key={option} value={option}>{key === "genero" ? productGenderLabel[option as keyof typeof productGenderLabel] : option}</option>
+            ))}
+          </select>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function downloadReport(filename: string, rows: Array<Array<string | number>>) {
+  const csv = rows.map((row) => row.map((value) => {
+    const text = String(value)
+    const safe = typeof value === "string" && /^\s*[=+@-]/.test(text) ? `'${text}` : text
+    return `"${safe.replaceAll('"', '""')}"`
+  }).join(";")).join("\r\n")
+  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }))
+  const link = document.createElement("a")
+  link.href = url
+  link.download = filename
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 const MONTH_OPTIONS = [3, 6, 12, 24]
 
 export function ReportsPage() {
   const sales = useSalesStore((state) => state.sales)
+  const expenses = useExpensesStore((state) => state.expenses)
   const payments = usePaymentsStore((state) => state.payments)
   const products = useProductsStore((state) => state.products)
   const customers = useCustomersStore((state) => state.customers)
@@ -73,11 +129,16 @@ export function ReportsPage() {
   const [lifespanStatus, setLifespanStatus] = useState<typeof ALL | GiroStatus>(ALL)
   const [financialMonths, setFinancialMonths] = useState(12)
   const [stockCategoria, setStockCategoria] = useState(ALL)
+  const [stockDimensions, setStockDimensions] = useState(DEFAULT_DIMENSIONS)
+  const [salesDimensions, setSalesDimensions] = useState(DEFAULT_DIMENSIONS)
+  const [onlyPromotions, setOnlyPromotions] = useState(true)
+  const [salesFrom, setSalesFrom] = useState("")
+  const [salesTo, setSalesTo] = useState("")
   const [promoSearch, setPromoSearch] = useState("")
 
   const financialSeries = useMemo(
-    () => monthlyFinancialSeries(sales, payments, financialMonths),
-    [sales, payments, financialMonths]
+    () => monthlyFinancialSeries(sales, payments, financialMonths, expenses),
+    [sales, payments, financialMonths, expenses]
   )
   const totalReceitaPeriodo = financialSeries.reduce((sum, m) => sum + m.receita, 0)
   const totalDespesasPeriodo = financialSeries.reduce((sum, m) => sum + m.despesas, 0)
@@ -87,17 +148,19 @@ export function ReportsPage() {
     () => (stockCategoria === ALL ? categoriaStock : categoriaStock.filter((c) => c.categoria === stockCategoria)),
     [categoriaStock, stockCategoria]
   )
-  const lifespan = useMemo(() => productLifespanReport(products, sales), [products, sales])
-  const promoSales = useMemo(() => promoSalesReport(sales, products, customers), [sales, products, customers])
+  const lifespan = useMemo(() => stockTurnoverBySize(products, sales), [products, sales])
+  const promoSales = useMemo(() => promoSalesReport(sales, products, customers, false), [sales, products, customers])
 
   const filteredPromoSales = useMemo(() => {
     const term = promoSearch.trim().toLowerCase()
-    if (!term) return promoSales
-    return promoSales.filter(
-      (row) =>
-        row.productNome.toLowerCase().includes(term) || row.clienteNome.toLowerCase().includes(term)
+    return promoSales.filter((row) =>
+      (!onlyPromotions || row.emPromocao) &&
+      (!salesFrom || row.data >= salesFrom) &&
+      (!salesTo || row.data <= salesTo) &&
+      matchesDimensions(row, salesDimensions) &&
+      (row.productNome.toLowerCase().includes(term) || row.clienteNome.toLowerCase().includes(term))
     )
-  }, [promoSales, promoSearch])
+  }, [promoSales, promoSearch, onlyPromotions, salesFrom, salesTo, salesDimensions])
 
   const filteredLifespan = useMemo(() => {
     const term = lifespanSearch.trim().toLowerCase()
@@ -107,9 +170,10 @@ export function ReportsPage() {
         row.nome.toLowerCase().includes(term) ||
         row.categoria.toLowerCase().includes(term) ||
         row.marca.toLowerCase().includes(term)
-      return matchesSearch && (lifespanStatus === ALL || row.status === lifespanStatus)
+      return matchesSearch && matchesDimensions({ ...row, tamanho: row.tamanho ?? "—" }, stockDimensions)
+        && (lifespanStatus === ALL || row.status === lifespanStatus)
     })
-  }, [lifespan, lifespanSearch, lifespanStatus])
+  }, [lifespan, lifespanSearch, lifespanStatus, stockDimensions])
 
   const financialCards = [
     {
@@ -159,19 +223,26 @@ export function ReportsPage() {
     },
   ]
 
-  const paradosCount = lifespan.filter((r) => r.status === "parado").length
+  const paradosCount = filteredLifespan.filter((r) => r.status === "parado").length
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Relatórios" description="Financeiro, estoque e ciclo de vida dos produtos" />
+      <PageHeader title="Relatórios" description="Planejamento de coleções, vendas, estoque e financeiro" />
 
-      <Tabs defaultValue="financeiro">
-        <TabsList>
-          <TabsTrigger value="financeiro">💰 Financeiro</TabsTrigger>
-          <TabsTrigger value="estoque">📦 Estoque</TabsTrigger>
-          <TabsTrigger value="ciclo-vida">⏳ Ciclo de Vida dos Produtos</TabsTrigger>
-          <TabsTrigger value="promocoes">🏷️ Promoções</TabsTrigger>
-        </TabsList>
+      <Tabs defaultValue="planejamento" className="min-w-0">
+        <div className="max-w-full overflow-x-auto">
+          <TabsList>
+            <TabsTrigger value="planejamento">Planejamento de Coleções</TabsTrigger>
+            <TabsTrigger value="financeiro">💰 Financeiro</TabsTrigger>
+            <TabsTrigger value="estoque">📦 Estoque</TabsTrigger>
+            <TabsTrigger value="ciclo-vida">⏳ Ciclo de Vida dos Produtos</TabsTrigger>
+            <TabsTrigger value="promocoes">🏷️ Vendas e Promoções</TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="planejamento">
+          <CollectionPlanning products={products} sales={sales} />
+        </TabsContent>
 
         <TabsContent value="financeiro" className="space-y-4">
           <OutstandingBalances />
@@ -255,10 +326,11 @@ export function ReportsPage() {
         </TabsContent>
 
         <TabsContent value="ciclo-vida" className="space-y-4">
+          <ReportDimensions rows={lifespan.map((row) => ({ ...row, tamanho: row.tamanho ?? "—" }))} value={stockDimensions} onChange={setStockDimensions} />
           {paradosCount > 0 && (
             <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">{paradosCount}</span>{" "}
-              {paradosCount === 1 ? "produto parado" : "produtos parados"} — sem vendas há mais de 60
+              {paradosCount === 1 ? "tamanho parado" : "tamanhos parados"} — sem vendas há mais de 60
               dias.
             </p>
           )}
@@ -283,6 +355,11 @@ export function ReportsPage() {
             </Select>
           </div>
 
+          <Button type="button" variant="outline" disabled={!filteredLifespan.length} onClick={() => downloadReport("giro-de-estoque.csv", [
+            ["Produto", "Categoria", "Marca", "Tamanho", "Gênero", "Dias em estoque", "Estoque atual", "Vendidos", "Última venda", "Status"],
+            ...filteredLifespan.map((row) => [row.nome, row.categoria, row.marca, row.tamanho ?? "", productGenderLabel[row.genero],
+              row.diasEmEstoque, row.quantidadeAtual, row.quantidadeVendida, row.ultimaVenda ?? "", giroStatusLabel[row.status]]),
+          ])}>Baixar CSV de estoque</Button>
           <div className="rounded-lg border border-border">
             <Table>
               <TableHeader>
@@ -290,6 +367,8 @@ export function ReportsPage() {
                   <TableHead>Produto</TableHead>
                   <TableHead>Categoria</TableHead>
                   <TableHead>Marca</TableHead>
+                  <TableHead>Tamanho</TableHead>
+                  <TableHead>Gênero</TableHead>
                   <TableHead className="text-right">Dias em Estoque</TableHead>
                   <TableHead className="text-right">Estoque Atual</TableHead>
                   <TableHead className="text-right">Vendidos</TableHead>
@@ -300,17 +379,19 @@ export function ReportsPage() {
               <TableBody>
                 {filteredLifespan.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center text-muted-foreground">
+                    <TableCell colSpan={10} className="text-center text-muted-foreground">
                       <Package className="mx-auto mb-1 size-5" />
                       Nenhum produto encontrado.
                     </TableCell>
                   </TableRow>
                 ) : (
                   filteredLifespan.map((row) => (
-                    <TableRow key={row.productId}>
+                    <TableRow key={JSON.stringify([row.productId, row.tamanho])}>
                       <TableCell className="font-medium text-foreground">{row.nome}</TableCell>
                       <TableCell className="text-muted-foreground">{row.categoria}</TableCell>
                       <TableCell className="text-muted-foreground">{row.marca}</TableCell>
+                      <TableCell>{row.tamanho}</TableCell>
+                      <TableCell>{productGenderLabel[row.genero]}</TableCell>
                       <TableCell className="text-right">{row.diasEmEstoque}</TableCell>
                       <TableCell className="text-right">{row.quantidadeAtual}</TableCell>
                       <TableCell className="text-right">{row.quantidadeVendida}</TableCell>
@@ -329,35 +410,53 @@ export function ReportsPage() {
         </TabsContent>
 
         <TabsContent value="promocoes" className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Itens vendidos com desconto (marcados como "em promoção" na venda), para acompanhar o
-            que costuma ir para promoção e por quanto.
-          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="space-y-1 text-sm">De<Input type="date" value={salesFrom} onChange={(event) => setSalesFrom(event.target.value)} /></label>
+            <label className="space-y-1 text-sm">Até<Input type="date" value={salesTo} onChange={(event) => setSalesTo(event.target.value)} /></label>
+            <label className="flex items-center gap-2 pb-2 text-sm">
+              <input type="checkbox" checked={onlyPromotions} onChange={(event) => setOnlyPromotions(event.target.checked)} />
+              Somente itens vendidos em promoção
+            </label>
+          </div>
+          <ReportDimensions rows={promoSales} value={salesDimensions} onChange={setSalesDimensions} />
           <Input
             placeholder="Buscar por produto ou cliente..."
             value={promoSearch}
             onChange={(e) => setPromoSearch(e.target.value)}
             className="sm:max-w-xs"
           />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              {filteredPromoSales.reduce((sum, row) => sum + row.quantidade, 0)} peça(s) · {formatBRL(filteredPromoSales.reduce((sum, row) => sum + row.total, 0))}
+            </p>
+            <Button type="button" variant="outline" disabled={!filteredPromoSales.length} onClick={() => downloadReport("vendas-e-promocoes.csv", [
+              ["Data", "Produto", "Marca", "Tamanho", "Gênero", "Cliente", "Quantidade", "Em promoção", "Preço vendido", "Total"],
+              ...filteredPromoSales.map((row) => [row.data, row.productNome, row.marca, row.tamanho, productGenderLabel[row.genero],
+                row.clienteNome, row.quantidade, row.emPromocao ? "Sim" : "Não", row.precoVendido.toFixed(2).replace(".", ","), row.total.toFixed(2).replace(".", ",")]),
+            ])}>Baixar CSV de vendas</Button>
+          </div>
           <div className="rounded-lg border border-border">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Data</TableHead>
                   <TableHead>Produto</TableHead>
+                  <TableHead>Marca</TableHead>
+                  <TableHead>Tamanho</TableHead>
+                  <TableHead>Gênero</TableHead>
                   <TableHead>Cliente</TableHead>
                   <TableHead className="text-right">Qtd.</TableHead>
-                  <TableHead className="text-right">Preço Original</TableHead>
+                  <TableHead className="text-right">Preço de tabela atual</TableHead>
                   <TableHead className="text-right">Preço Vendido</TableHead>
-                  <TableHead className="text-right">Desconto</TableHead>
+                  <TableHead className="text-right">Diferença para tabela atual</TableHead>
                   <TableHead className="text-right">Total</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredPromoSales.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center text-muted-foreground">
-                      Nenhuma venda em promoção registrada ainda.
+                    <TableCell colSpan={11} className="text-center text-muted-foreground">
+                      Nenhuma venda encontrada para os filtros selecionados.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -365,6 +464,9 @@ export function ReportsPage() {
                     <TableRow key={row.saleId}>
                       <TableCell className="text-muted-foreground">{row.data}</TableCell>
                       <TableCell className="font-medium text-foreground">{row.productNome}</TableCell>
+                      <TableCell>{row.marca}</TableCell>
+                      <TableCell>{row.tamanho}</TableCell>
+                      <TableCell>{productGenderLabel[row.genero]}</TableCell>
                       <TableCell className="text-muted-foreground">{row.clienteNome}</TableCell>
                       <TableCell className="text-right">{row.quantidade}</TableCell>
                       <TableCell className="text-right text-muted-foreground line-through">
@@ -372,9 +474,7 @@ export function ReportsPage() {
                       </TableCell>
                       <TableCell className="text-right font-medium">{formatBRL(row.precoVendido)}</TableCell>
                       <TableCell className="text-right">
-                        <Badge className="bg-brand-pink text-foreground">
-                          -{row.descontoPercentual.toFixed(0)}%
-                        </Badge>
+                        {row.emPromocao ? <Badge className="bg-brand-pink text-foreground">{Math.max(0, row.descontoPercentual).toFixed(0)}%</Badge> : "—"}
                       </TableCell>
                       <TableCell className="text-right font-medium">{formatBRL(row.total)}</TableCell>
                     </TableRow>

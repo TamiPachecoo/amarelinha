@@ -4,6 +4,7 @@ export const productSchema = z.object({
   nome: z.string().min(2, "Informe o nome do produto"),
   sku: z.string().min(1, "Informe o SKU"),
   categoria: z.string().min(1, "Informe a categoria"),
+  genero: z.enum(["menina", "menino", "unissex", "nao_informado"]).default("nao_informado"),
   marca: z.string().min(1, "Informe a marca"),
   precoVenda: z.coerce.number().min(0.01, "Informe um preço válido"),
   custo: z.coerce.number().min(0, "Informe um custo válido"),
