@@ -132,7 +132,6 @@ export function FinanceiroPage() {
       </div>
 
       <KpiCardGrid cards={cards} />
-      <OutstandingBalances />
 
       {cancelFeedback && (
         <p className="rounded-md border border-brand-green/40 bg-brand-green/10 px-3 py-2 text-sm text-foreground">
@@ -258,6 +257,8 @@ export function FinanceiroPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <OutstandingBalances />
 
       {editingSale && (
         <EditSaleItemDialog key={editingSale.id} sale={editingSale} onClose={() => setEditingSale(null)} onSaved={() => {
