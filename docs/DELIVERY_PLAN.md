@@ -27,7 +27,7 @@ Cadastre o nome e o WhatsApp do motorista com DDD. Selecione o contato e confira
 
 Marque **Entrega** ao registrar uma venda ou criar uma malinha. O endereço principal do cadastro vem selecionado quando disponível. A vendedora pode escolher outro endereço ou cadastrar um novo ali mesmo. No perfil da cliente, a seção **Endereços de entrega** guarda endereços como casa, trabalho e família, com um horário preferido por endereço. O endereço e o horário confirmados ficam registrados na venda ou na malinha.
 
-Na página **Entregas**, selecione as entregas na ordem desejada. A mensagem do WhatsApp e a rota do Google Maps usam os endereços confirmados nessa ordem. A quilometragem é calculada pelo Google Routes a partir da retirada até a última entrega na ordem selecionada. Informe apenas o preço por km para calcular o custo. Em produção, a integração requer a variável de servidor `GOOGLE_MAPS_ROUTES_API_KEY` com acesso à Routes API. Os contatos dos motoristas ficam guardados neste navegador.
+Na página **Entregas**, selecione as entregas na ordem desejada. A mensagem do WhatsApp e a rota do Google Maps usam os endereços confirmados nessa ordem. Para estimar o custo, consulte no Google Maps a quilometragem da retirada até a última entrega e informe a distância e o preço por km. Cada parada tem um link do Waze na fila e na mensagem de WhatsApp. Os contatos dos motoristas ficam guardados neste navegador.
 
 A reserva de paradas por rota, o acompanhamento dos estados de entrega e o histórico de novas tentativas continuam planejados.
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 
 import { PageHeader } from "@/components/shared/PageHeader"
 import { Button } from "@/components/ui/button"
@@ -11,7 +11,6 @@ import { formatCustomerDate } from "@/features/customers/utils"
 import { saleGroupKey } from "@/features/sales/types"
 import { useSalesStore } from "@/features/sales/store/salesStore"
 import { formatBRL } from "@/features/products/utils"
-import { supabase } from "@/services/supabase"
 
 type Driver = { name: string; phone: string }
 const driverStorageKey = "amarelinha.delivery.drivers"
@@ -34,8 +33,7 @@ export function DeliveriesPage() {
   const [drivers, setDrivers] = useState(readDrivers)
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
-  const [routeResult, setRouteResult] = useState<{ key: string; meters?: number; error?: string }>()
-  const [retry, setRetry] = useState(0)
+  const [distanceInput, setDistanceInput] = useState({ route: "", value: "" })
   const [rate, setRate] = useState("")
   const [feedback, setFeedback] = useState("")
 
@@ -95,46 +93,10 @@ export function DeliveriesPage() {
   const queuedStops = [...stopsByAddress.values()]
   const routeAddresses = queuedStops.map((stop) => stop.address)
   const routeKey = routeAddresses.length ? JSON.stringify(routeAddresses) : ""
-  const currentResult = routeResult?.key === routeKey ? routeResult : undefined
-  const km = currentResult?.meters === undefined ? undefined : currentResult.meters / 1000
-  const estimate = km !== undefined && rate.trim() !== "" && pricePerKm >= 0 ? km * pricePerKm : undefined
-
-  useEffect(() => {
-    if (!routeKey) return
-    const controller = new AbortController()
-    const timer = window.setTimeout(async () => {
-      try {
-        const { data } = await supabase.auth.getSession()
-        if (controller.signal.aborted) return
-        if (!data.session) {
-          setRouteResult({ key: routeKey, error: "Entre novamente para calcular a distância." })
-          return
-        }
-        const response = await fetch("/api/delivery-distance", {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + data.session.access_token,
-            "Content-Type": "application/json",
-          },
-          body: '{"addresses":' + routeKey + '}',
-          signal: controller.signal,
-        })
-        const result = await response.json()
-        if (controller.signal.aborted) return
-        if (!response.ok || !Number.isFinite(result.distanceMeters)) {
-          setRouteResult({ key: routeKey, error: result.error ?? "Não foi possível calcular a distância." })
-          return
-        }
-        setRouteResult({ key: routeKey, meters: result.distanceMeters })
-      } catch {
-        if (!controller.signal.aborted) setRouteResult({ key: routeKey, error: "Não foi possível calcular a distância. Tente novamente." })
-      }
-    }, 450)
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [routeKey, retry])
+  const distance = distanceInput.route === routeKey ? distanceInput.value : ""
+  const km = Number(distance.replace(",", "."))
+  const estimate = routeKey && distance.trim() && rate.trim() && km >= 0 && pricePerKm >= 0 ? km * pricePerKm : undefined
+  const wazeLinks = routeAddresses.map((address) => "https://waze.com/ul?" + new URLSearchParams({ q: address, navigate: "yes" }))
   const stops = queuedStops.map(({ address, orders }) => [
     address,
     ...orders.map(({ customer, source, delivery, items }) => [
@@ -153,7 +115,7 @@ export function DeliveriesPage() {
     mapLinks.push(`https://www.google.com/maps/dir/?${params.toString()}`)
   }
   const greeting = name.trim() ? `Olá, ${name.trim()}!` : "Olá!"
-  const message = [`${greeting} Segue a rota de entregas da Amarelinha:`, `Retirada: ${pickupAddress}`, ...stops.map((address, index) => `${index + 1}. ${address}`)].join("\n\n")
+  const message = [`${greeting} Segue a rota de entregas da Amarelinha:`, `Retirada: ${pickupAddress}`, ...stops.map((address, index) => `${index + 1}. ${address}\nWaze: ${wazeLinks[index]}`)].join("\n\n")
 
   function saveDriver() {
     const updated = [...drivers.filter((driver) => driver.phone !== whatsapp), { name: name.trim(), phone: whatsapp }]
@@ -215,6 +177,13 @@ export function DeliveriesPage() {
                 ))}
               </div>
             )}
+            <div className="flex flex-wrap gap-2">
+              {wazeLinks.map((link, index) => (
+                <Button key={link} asChild variant="outline">
+                  <a href={link} target="_blank" rel="noopener noreferrer">Parada {index + 1} no Waze</a>
+                </Button>
+              ))}
+            </div>
             {validPhone ? (
               <Button asChild>
                 <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">Abrir no WhatsApp</a>
@@ -257,19 +226,13 @@ export function DeliveriesPage() {
           <CardHeader><CardTitle>Custo estimado</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground"><strong>Retirada:</strong> {pickupAddress}</p>
-            <div aria-live="polite" className="space-y-2 text-sm">
-              <p>Distância da retirada à última entrega: <strong>
-                {km !== undefined ? km.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " km"
-                  : !routeKey ? "Selecione as entregas."
-                  : currentResult?.error ? "Indisponível" : "Calculando…"}
-              </strong></p>
-              {currentResult?.error && (
-                <>
-                  <p role="alert" className="text-destructive">{currentResult.error}</p>
-                  <Button type="button" size="sm" variant="outline" onClick={() => { setRouteResult(undefined); setRetry((value) => value + 1) }}>Tentar novamente</Button>
-                </>
-              )}
-            </div>
+            <label className="block space-y-1 text-sm">
+              <span>Distância da retirada à última entrega (km)</span>
+              <Input inputMode="decimal" disabled={!routeKey} value={distance} onChange={(event) => setDistanceInput({ route: routeKey, value: event.target.value })} />
+            </label>
+            <p className="text-sm text-muted-foreground">
+              {routeKey ? "Consulte a rota no Google Maps e informe a distância total em km. Se houver vários trechos, some as distâncias." : "Selecione as entregas na fila para montar a rota."}
+            </p>
             <label className="block space-y-1 text-sm">Preço por km (R$)<Input inputMode="decimal" value={rate} onChange={(event) => setRate(event.target.value)} /></label>
             <p aria-live="polite" className="font-semibold">{estimate !== undefined && Number.isFinite(estimate) ? formatBRL(estimate) : "O custo será exibido com a distância e o preço por km."}</p>
           </CardContent>
