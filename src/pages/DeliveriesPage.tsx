@@ -4,7 +4,6 @@ import { PageHeader } from "@/components/shared/PageHeader"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
 import { useCustomersStore } from "@/features/customers/store/customersStore"
 import { useMalinhasStore } from "@/features/malinhas/store/malinhasStore"
 import { useProductsStore } from "@/features/products/store/productsStore"
@@ -35,7 +34,6 @@ export function DeliveriesPage() {
   const [phone, setPhone] = useState("")
   const [distance, setDistance] = useState("")
   const [rate, setRate] = useState("")
-  const [addresses, setAddresses] = useState("")
   const [feedback, setFeedback] = useState("")
 
   const digits = phone.replace(/\D/g, "")
@@ -95,16 +93,15 @@ export function DeliveriesPage() {
   }
 
   const queuedStops = [...stopsByAddress.values()]
-  const manualStops = addresses.split("\n").map((address) => address.trim()).filter(Boolean)
-  const routeAddresses = [...queuedStops.map((stop) => stop.address), ...manualStops]
-  const stops = [...queuedStops.map(({ address, orders }) => [
+  const routeAddresses = queuedStops.map((stop) => stop.address)
+  const stops = queuedStops.map(({ address, orders }) => [
     address,
     ...orders.map(({ customer, source, delivery, items }) => [
       customer + " · " + source,
       delivery.preferredTime && "Horário preferido: " + delivery.preferredTime,
       ...items.map((item) => "• " + item),
     ].filter(Boolean).join("\n")),
-  ].join("\n")), ...manualStops]
+  ].join("\n"))
   const mapLinks = []
   // Google Maps supports up to three intermediate waypoints in mobile browsers.
   for (let start = 0; start < routeAddresses.length; start += 4) {
@@ -165,6 +162,25 @@ export function DeliveriesPage() {
               </ul>
             </>
           )}
+          {stops.length > 0 && (
+            <div className="space-y-3 border-t pt-3">
+            <p className="whitespace-pre-wrap break-words rounded-md border p-3 text-sm">{message}</p>
+            {mapLinks.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {mapLinks.map((link, index) => (
+                  <Button key={index} asChild variant="outline">
+                    <a href={link} target="_blank" rel="noopener noreferrer">{mapLinks.length === 1 ? "Abrir rota no Google Maps" : `Abrir trecho ${index + 1} no Google Maps`}</a>
+                  </Button>
+                ))}
+              </div>
+            )}
+            {validPhone ? (
+              <Button asChild>
+                <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">Abrir no WhatsApp</a>
+              </Button>
+            ) : <p className="text-sm text-muted-foreground">Informe o WhatsApp do motorista para compartilhar.</p>}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -205,30 +221,6 @@ export function DeliveriesPage() {
           </CardContent>
         </Card>
       </div>
-      <Card>
-        <CardHeader><CardTitle>Paradas da rota</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
-          <label className="block space-y-1 text-sm">
-            <span>Endereços extras, um por linha. Eles entram depois das paradas selecionadas.</span>
-            <Textarea rows={5} value={addresses} onChange={(event) => setAddresses(event.target.value)} />
-          </label>
-          {stops.length > 0 && <p className="whitespace-pre-wrap break-words rounded-md border p-3 text-sm">{message}</p>}
-          {mapLinks.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {mapLinks.map((link, index) => (
-                <Button key={index} asChild variant="outline">
-                  <a href={link} target="_blank" rel="noopener noreferrer">{mapLinks.length === 1 ? "Abrir rota no Google Maps" : `Abrir trecho ${index + 1} no Google Maps`}</a>
-                </Button>
-              ))}
-            </div>
-          )}
-          {validPhone && stops.length > 0 ? (
-            <Button asChild>
-              <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">Abrir no WhatsApp</a>
-            </Button>
-          ) : <p className="text-sm text-muted-foreground">Informe um WhatsApp válido e pelo menos uma parada para compartilhar.</p>}
-        </CardContent>
-      </Card>
     </div>
   )
 }
