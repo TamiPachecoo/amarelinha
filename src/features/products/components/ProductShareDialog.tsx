@@ -135,7 +135,7 @@ export function ProductShareDialog({ products, onClose }: { products: Product[];
               {canShare && <Button type="button" onClick={() => void share()}>Compartilhar PDF</Button>}
               <Button type="button" variant="outline" onClick={download}>Baixar PDF</Button>
               <Button asChild variant="outline">
-                <a href="https://wa.me/" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+                <a href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
               </Button>
             </div>
           </>
