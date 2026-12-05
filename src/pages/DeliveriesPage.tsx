@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 
 import { PageHeader } from "@/components/shared/PageHeader"
 import { Button } from "@/components/ui/button"
@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { useCustomersStore } from "@/features/customers/store/customersStore"
 import { useMalinhasStore } from "@/features/malinhas/store/malinhasStore"
+import { useProductsStore } from "@/features/products/store/productsStore"
+import { formatCustomerDate } from "@/features/customers/utils"
+import { saleGroupKey } from "@/features/sales/types"
 import { useSalesStore } from "@/features/sales/store/salesStore"
 import { formatBRL } from "@/features/products/utils"
 
@@ -25,6 +28,7 @@ export function DeliveriesPage() {
   const customers = useCustomersStore((state) => state.customers)
   const sales = useSalesStore((state) => state.sales)
   const malinhas = useMalinhasStore((state) => state.malinhas)
+  const products = useProductsStore((state) => state.products)
   const [selectedStops, setSelectedStops] = useState<string[]>([])
   const [drivers, setDrivers] = useState(readDrivers)
   const [name, setName] = useState("")
@@ -45,16 +49,62 @@ export function DeliveriesPage() {
   const pricePerKm = Number(rate.replace(",", "."))
   const total = km * pricePerKm
   const hasEstimate = distance.trim() !== "" && rate.trim() !== "" && km > 0 && pricePerKm >= 0 && Number.isFinite(total)
-  const queue = [
-    ...sales.flatMap((sale) => sale.delivery && !sale.malinhaId ? [{ id: sale.id, customerId: sale.clienteId, source: "Venda", delivery: sale.delivery }] : []),
-    ...malinhas.flatMap((malinha) => malinha.delivery && malinha.status !== "fechada" ? [{ id: malinha.id, customerId: malinha.clienteId, source: `Malinha ${malinha.numero}`, delivery: malinha.delivery }] : []),
-  ].map((stop) => ({ ...stop, customer: customers.find((customer) => customer.id === stop.customerId)?.nomeCompleto ?? "Cliente" }))
-  const queuedStops = selectedStops.flatMap((id) => queue.filter((stop) => stop.id === id))
+  const queue = useMemo(() => {
+    const productById = new Map(products.map((product) => [product.id, product]))
+    const customerById = new Map(customers.map((customer) => [customer.id, customer.nomeCompleto]))
+    const itemsBySale = new Map<string, typeof sales>()
+    function itemLabel(item: { productId: string; variantId: string; quantidade: number }) {
+      const product = productById.get(item.productId)
+      const variant = product?.variants.find((entry) => entry.id === item.variantId)
+      const details = [variant?.cor, variant?.tamanho].filter(Boolean).join(" / ")
+      return item.quantidade + " × " + (product?.nome ?? "Produto indisponível") + (details ? " (" + details + ")" : "")
+    }
+    for (const sale of sales) {
+      if (sale.malinhaId) continue
+      const key = saleGroupKey(sale.id)
+      const group = itemsBySale.get(key) ?? []
+      group.push(sale)
+      itemsBySale.set(key, group)
+    }
+    return [
+      ...Array.from(itemsBySale.values()).flatMap((items) => {
+        const sale = items.find((item) => item.delivery)
+        if (!sale?.delivery) return []
+        const reference = saleGroupKey(sale.id).slice(0, 8).toUpperCase()
+        const source = "Venda #" + reference + " · " + formatCustomerDate(sale.data)
+        return [{ id: sale.id, customerId: sale.clienteId, source, delivery: sale.delivery, items: items.map(itemLabel) }]
+      }),
+      ...malinhas.flatMap((malinha) => malinha.delivery && malinha.status !== "fechada" ? [{
+        id: malinha.id, customerId: malinha.clienteId, source: "Malinha " + malinha.numero, delivery: malinha.delivery, items: malinha.itens.map(itemLabel),
+      }] : []),
+    ].map((order) => ({ ...order, customer: customerById.get(order.customerId) ?? "Cliente" }))
+  }, [customers, sales, malinhas, products])
+
+  const queueById = new Map(queue.map((order) => [order.id, order]))
+  const stopsByAddress = new Map<string, { address: string; number: number; orders: typeof queue }>()
+  const stopNumberByOrder = new Map<string, number>()
+  for (const id of selectedStops) {
+    const order = queueById.get(id)
+    if (!order) continue
+    const address = order.delivery.address.trim()
+    const key = address.replace(/\s+/g, " ").toLocaleLowerCase("pt-BR")
+    const stop = stopsByAddress.get(key) ?? { address, number: stopsByAddress.size + 1, orders: [] }
+    stop.orders.push(order)
+    stopsByAddress.set(key, stop)
+    stopNumberByOrder.set(id, stop.number)
+  }
+
+  const queuedStops = [...stopsByAddress.values()]
   const manualStops = addresses.split("\n").map((address) => address.trim()).filter(Boolean)
-  const routeAddresses = [...queuedStops.map((stop) => stop.delivery.address), ...manualStops]
-  const stops = [...queuedStops.map(({ customer, delivery }) =>
-    [customer, delivery.address, delivery.preferredTime && `Horário preferido: ${delivery.preferredTime}`].filter(Boolean).join(" · ")
-  ), ...manualStops]
+  const routeAddresses = [...queuedStops.map((stop) => stop.address), ...manualStops]
+  const stops = [...queuedStops.map(({ address, orders }) => [
+    address,
+    ...orders.map(({ customer, source, delivery, items }) => [
+      customer + " · " + source,
+      delivery.preferredTime && "Horário preferido: " + delivery.preferredTime,
+      ...items.map((item) => "• " + item),
+    ].filter(Boolean).join("\n")),
+  ].join("\n")), ...manualStops]
   const mapLinks = []
   // Google Maps supports up to three intermediate waypoints in mobile browsers.
   for (let start = 0; start < routeAddresses.length; start += 4) {
@@ -86,24 +136,29 @@ export function DeliveriesPage() {
         <CardContent className="space-y-3">
           {queue.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma venda ou malinha marcada para entrega.</p> : (
             <>
-              <p className="text-sm text-muted-foreground">Selecione as paradas na ordem da rota.</p>
+              <p className="text-sm text-muted-foreground">Selecione os pedidos na ordem da rota. Pedidos no mesmo endereço ficam juntos na mesma parada.</p>
               <ul className="space-y-2">
                 {queue.map((stop) => {
-                  const index = selectedStops.indexOf(stop.id)
+                  const stopNumber = stopNumberByOrder.get(stop.id)
                   return (
                     <li key={stop.id} className="rounded-md border p-3">
                       <label className="flex items-start gap-2 text-sm">
-                        <input type="checkbox" className="mt-1" checked={index >= 0}
+                        <input type="checkbox" className="mt-1" checked={stopNumber !== undefined}
                           onChange={(event) => {
                             const checked = event.target.checked
                             setSelectedStops((current) => checked ? [...current, stop.id] : current.filter((id) => id !== stop.id))
                           }} />
                         <span>
-                          <strong>{index >= 0 ? `${index + 1}. ` : ""}{stop.customer} · {stop.source}</strong>
+                          <strong>{stopNumber ? `Parada ${stopNumber} · ` : ""}{stop.customer} · {stop.source}</strong>
                           <span className="block">{stop.delivery.address}</span>
                           {stop.delivery.preferredTime && <span className="block text-muted-foreground">Horário preferido: {stop.delivery.preferredTime}</span>}
                         </span>
                       </label>
+                      {stop.items.length > 0 ? (
+                        <ul className="ml-6 mt-2 list-disc space-y-1 pl-4 text-sm">
+                          {stop.items.map((item, index) => <li key={index}>{item}</li>)}
+                        </ul>
+                      ) : <p className="ml-6 mt-2 text-sm text-muted-foreground">Nenhum item cadastrado.</p>}
                     </li>
                   )
                 })}
