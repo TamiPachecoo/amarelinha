@@ -91,7 +91,7 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
     }
   }, [selectedProduct, form])
 
-  function addItem(values: SaleFormValues) {
+  function prepareItem(values: SaleFormValues) {
     const product = products.find((p) => p.id === values.productId)
     if (!product) {
       setSubmitError("Produto selecionado não encontrado.")
@@ -111,8 +111,15 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
       setSubmitError("Informe um valor de venda válido para este produto.")
       return
     }
+    return { ...values, precoUnitario, nome: product.nome }
+  }
+
+  function addItem(values: SaleFormValues) {
+    const item = prepareItem(values)
+    if (!item) return
     setSubmitError(null)
-    setItems((current) => [...current, { ...values, precoUnitario, nome: product.nome }])
+    setItems((current) => [...current, item])
+    setProductCode("")
     form.reset({
       ...values,
       productId: "",
@@ -123,16 +130,16 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
     })
   }
 
-  async function saveSale() {
-    if (!items.length) return
+  async function saveSale(saleItems: typeof items) {
+    if (isSubmitting || !saleItems.length) return
     if (delivery === null) {
       setSubmitError("Selecione ou cadastre um endereço de entrega.")
       return
     }
     const available = useProductsStore.getState().products
-    for (const item of items) {
+    for (const item of saleItems) {
       const variant = available.flatMap((product) => product.variants).find((v) => v.id === item.variantId)
-      const count = items.filter((other) => other.variantId === item.variantId)
+      const count = saleItems.filter((other) => other.variantId === item.variantId)
         .reduce((sum, other) => sum + other.quantidade, 0)
       if (!variant || count > variant.quantidade) {
         setSubmitError("O estoque mudou. Remova ou ajuste os produtos e tente novamente.")
@@ -141,16 +148,31 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
     }
     setSubmitError(null)
     setIsSubmitting(true)
-    const result = await registerSales(items.map(({ nome: _nome, ...item }) => item), delivery)
-    setIsSubmitting(false)
-    if (!result.success) {
-      setSubmitError(result.error ?? "Não foi possível registrar a venda.")
+    try {
+      const result = await registerSales(saleItems.map(({ nome: _nome, ...item }) => item), delivery)
+      if (!result.success) {
+        setSubmitError(result.error ?? "Não foi possível registrar a venda.")
+        return
+      }
+      setItems([])
+      setProductCode("")
+      setDelivery(undefined)
+      form.reset()
+      onSuccess()
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function registerCurrentSale() {
+    if (!selectedProductId) {
+      await saveSale(items)
       return
     }
-    setItems([])
-    setDelivery(undefined)
-    form.reset()
-    onSuccess()
+    await form.handleSubmit(async (values) => {
+      const item = prepareItem(values)
+      if (item) await saveSale([...items, item])
+    })()
   }
 
   return (
@@ -362,13 +384,13 @@ export function SaleForm({ clienteId, onSuccess, onCancel }: SaleFormProps) {
           </div>
         )}
 
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex flex-wrap justify-end gap-3 pt-2">
           <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
             Cancelar
           </Button>
           <Button type="submit" variant="outline" disabled={isSubmitting}>Adicionar Produto</Button>
-          <Button type="button" onClick={saveSale} disabled={isSubmitting || items.length === 0}>
-            {isSubmitting ? "Registrando..." : `Registrar Venda (${formatBRL(total)})`}
+          <Button type="button" onClick={() => void registerCurrentSale()} disabled={isSubmitting || (!selectedProductId && items.length === 0)}>
+            {isSubmitting ? "Registrando..." : `Registrar Venda (${formatBRL(total + (selectedProductId ? previewPrice * selectedQuantity : 0))})`}
           </Button>
         </div>
       </form>
