@@ -323,6 +323,7 @@ interface ProductsState {
   fetchAll: () => Promise<void>
   addProduct: (input: NewProductInput) => Promise<{ success: boolean; error?: string }>
   updateProduct: (id: string, input: UpdateProductInput) => Promise<{ success: boolean; error?: string }>
+  setProductGender: (ids: string[], gender: ProductGender) => Promise<string[]>
   setProductPhoto: (id: string, foto?: string) => void
   adjustVariantQuantity: (variantId: string, delta: number) => void
   receiveVariant: (
@@ -393,6 +394,27 @@ export const useProductsStore = create<ProductsState>((set, get) => ({
 
     set((state) => ({ products: [product, ...state.products] }))
     return { success: true }
+  },
+  setProductGender: async (ids, gender) => {
+    const uniqueIds = [...new Set(ids)]
+    const updatedIds: string[] = []
+    // Keep the PostgREST filter URL bounded when selecting a large catalog.
+    const batchSize = 75
+    for (let offset = 0; offset < uniqueIds.length; offset += batchSize) {
+      const batch = uniqueIds.slice(offset, offset + batchSize)
+      const { data, error } = await supabase.from("products")
+        .update({ genero: gender }).in("id", batch).select("id")
+      if (error) {
+        console.error("Failed to update product gender", error)
+        break
+      }
+      const saved = new Set((data ?? []).map(({ id }) => id))
+      updatedIds.push(...saved)
+      set((state) => ({
+        products: state.products.map((product) => saved.has(product.id) ? { ...product, genero: gender } : product),
+      }))
+    }
+    return updatedIds
   },
   updateProduct: async (id, input) => {
     if (typeof navigator !== "undefined" && !navigator.onLine) {

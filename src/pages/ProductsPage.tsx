@@ -28,7 +28,7 @@ import { ProductShareDialog } from "@/features/products/components/ProductShareD
 import { ProductCard } from "@/features/products/components/ProductCard"
 import { useProductsStore } from "@/features/products/store/productsStore"
 import type { ProductFormValues } from "@/features/products/schemas/productSchema"
-import type { Product } from "@/features/products/types"
+import type { Product, ProductGender } from "@/features/products/types"
 import { productGenderLabel, productSourceTypeLabel } from "@/features/products/types"
 import {
   custoRange,
@@ -83,6 +83,10 @@ export function ProductsPage() {
   const products = useProductsStore((state) => state.products)
   const addProduct = useProductsStore((state) => state.addProduct)
   const updateProduct = useProductsStore((state) => state.updateProduct)
+  const setProductGender = useProductsStore((state) => state.setProductGender)
+  const [savingGender, setSavingGender] = useState(false)
+  const [bulkGender, setBulkGender] = useState<ProductGender | "">("")
+  const [genderEditOpen, setGenderEditOpen] = useState(false)
   const setProductPhoto = useProductsStore((state) => state.setProductPhoto)
   const deleteProduct = useProductsStore((state) => state.deleteProduct)
   const setPromocao = useProductsStore((state) => state.setPromocao)
@@ -130,6 +134,28 @@ export function ProductsPage() {
   const selectedProducts = products.filter((product) => selectedIds.includes(product.id))
   const allVisibleSelected = filteredProducts.length > 0 && filteredProducts.every((product) => selectedIds.includes(product.id))
   const hasActiveFilters = Boolean(productSearch.trim()) || genderFilter !== ALL || sizeFilter !== ALL || colorFilter !== ALL || brandFilter !== ALL
+
+  async function saveGender(ids: string[], gender: ProductGender, bulk = false) {
+    setFeedbackMessage(null)
+    setSavingGender(true)
+    let updated: string[] = []
+    try {
+      updated = await setProductGender(ids, gender)
+    } catch (error) {
+      console.error("Não foi possível salvar o gênero", error)
+    } finally {
+      setSavingGender(false)
+      const pending = ids.length - updated.length
+      setFeedbackMessage(pending === 0
+        ? `Gênero atualizado para ${updated.length} produto(s).`
+        : `Não foi possível atualizar ${pending} produto(s). ${updated.length} atualizado(s).`)
+      if (bulk) {
+        const saved = new Set(updated)
+        setSelectedIds((current) => current.filter((id) => !saved.has(id)))
+        setGenderEditOpen(false)
+      }
+    }
+  }
 
   function clearFilters() {
     setProductSearch("")
@@ -246,6 +272,7 @@ export function ProductsPage() {
 
       {feedbackMessage && (
         <div
+          role="status"
           className={`mb-4 rounded-md border px-3 py-2 text-sm ${feedbackMessage.startsWith("Não") ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-brand-green/40 bg-brand-green/10 text-foreground"}`}
         >
           {feedbackMessage}
@@ -323,6 +350,10 @@ export function ProductsPage() {
           )}
           {selectedProducts.length > 0 && (
             <>
+              <Button type="button" variant="outline" disabled={savingGender} onClick={() => {
+                setBulkGender("")
+                setGenderEditOpen(true)
+              }}>Editar gênero ({selectedProducts.length})</Button>
               <Button onClick={() => setShareOpen(true)}>Compartilhar no WhatsApp ({selectedProducts.length})</Button>
               <Button variant="ghost" onClick={() => setSelectedIds([])}>Limpar seleção</Button>
             </>
@@ -359,10 +390,46 @@ export function ProductsPage() {
                 Selecionar {product.nome}
               </label>
               <ProductCard product={product} onView={handleOpenProduct} />
+              <label className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-sm">
+                <span>Gênero</span>
+                <select
+                  aria-label={`Gênero de ${product.nome}`}
+                  className="min-w-0 rounded-md border border-input bg-background px-2 py-1"
+                  value={product.genero}
+                  disabled={savingGender}
+                  onChange={(event) => void saveGender([product.id], event.target.value as ProductGender)}
+                >
+                  {Object.entries(productGenderLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
             </div>
           ))}
         </div>
       )}
+
+      <Dialog open={genderEditOpen} onOpenChange={(open) => { if (!savingGender) setGenderEditOpen(open) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Editar gênero dos produtos</DialogTitle>
+            <DialogDescription>
+              O novo gênero será aplicado aos {selectedProducts.length} produtos selecionados, inclusive aos que estiverem ocultos pelos filtros.
+            </DialogDescription>
+          </DialogHeader>
+          <Select value={bulkGender} onValueChange={(value) => setBulkGender(value as ProductGender)} disabled={savingGender}>
+            <SelectTrigger className="w-full" aria-label="Gênero dos produtos selecionados"><SelectValue placeholder="Escolha o gênero" /></SelectTrigger>
+            <SelectContent>
+              {Object.entries(productGenderLabel).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={savingGender} onClick={() => setGenderEditOpen(false)}>Cancelar</Button>
+            <Button type="button" disabled={!bulkGender || !selectedProducts.length || savingGender}
+              onClick={() => { if (bulkGender) void saveGender(selectedProducts.map(({ id }) => id), bulkGender, true) }}>
+              {savingGender ? "Salvando…" : "Salvar gênero"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {shareOpen && <ProductShareDialog products={selectedProducts} onClose={() => setShareOpen(false)} />}
 
