@@ -14,6 +14,7 @@ import { formatBRL } from "@/features/products/utils"
 
 type Driver = { name: string; phone: string }
 const driverStorageKey = "amarelinha.delivery.drivers"
+const pickupAddress = "Rua Ramon Pedra, 91, Central, CEP 35670-000"
 
 function readDrivers(): Driver[] {
   try {
@@ -107,12 +108,12 @@ export function DeliveriesPage() {
   for (let start = 0; start < routeAddresses.length; start += 4) {
     const segment = routeAddresses.slice(start, start + 4)
     const params = new URLSearchParams({ api: "1", destination: segment[segment.length - 1], travelmode: "driving" })
-    if (start > 0) params.set("origin", routeAddresses[start - 1])
+    params.set("origin", start === 0 ? pickupAddress : routeAddresses[start - 1])
     if (segment.length > 1) params.set("waypoints", segment.slice(0, -1).join("|"))
     mapLinks.push(`https://www.google.com/maps/dir/?${params.toString()}`)
   }
   const greeting = name.trim() ? `Olá, ${name.trim()}!` : "Olá!"
-  const message = [`${greeting} Segue a rota de entregas da Amarelinha:`, ...stops.map((address, index) => `${index + 1}. ${address}`)].join("\n\n")
+  const message = [`${greeting} Segue a rota de entregas da Amarelinha:`, `Retirada: ${pickupAddress}`, ...stops.map((address, index) => `${index + 1}. ${address}`)].join("\n\n")
 
   function saveDriver() {
     const updated = [...drivers.filter((driver) => driver.phone !== whatsapp), { name: name.trim(), phone: whatsapp }]
@@ -215,9 +216,10 @@ export function DeliveriesPage() {
         <Card>
           <CardHeader><CardTitle>Custo estimado</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <label className="block space-y-1 text-sm">Distância total (km)<Input inputMode="decimal" value={distance} onChange={(event) => setDistance(event.target.value)} /></label>
+            <p className="text-sm text-muted-foreground"><strong>Retirada:</strong> {pickupAddress}</p>
+            <label className="block space-y-1 text-sm">Distância da retirada à última entrega (km)<Input inputMode="decimal" value={distance} onChange={(event) => setDistance(event.target.value)} /></label>
             <label className="block space-y-1 text-sm">Preço por km (R$)<Input inputMode="decimal" value={rate} onChange={(event) => setRate(event.target.value)} /></label>
-            <p aria-live="polite" className="font-semibold">{hasEstimate ? formatBRL(total) : "Informe a distância e o preço por km."}</p>
+            <p aria-live="polite" className="font-semibold">{hasEstimate ? formatBRL(total) : "Informe a distância indicada no Google Maps e o preço por km."}</p>
           </CardContent>
         </Card>
       </div>
