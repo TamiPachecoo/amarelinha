@@ -30,7 +30,7 @@ import type { CustomerFormValues } from "@/features/customers/schemas/customerSc
 import type { PaymentFormValues } from "@/features/customers/schemas/paymentSchema"
 import { useCustomersStore } from "@/features/customers/store/customersStore"
 import type { Child } from "@/features/customers/types"
-import { calcularIdade, customerStats, saldoDevedor } from "@/features/customers/utils"
+import { calcularIdade, customerStats, formatCustomerDate, saldoDevedor } from "@/features/customers/utils"
 import { useProductsStore } from "@/features/products/store/productsStore"
 import { formatBRL } from "@/features/products/utils"
 import { SaleForm } from "@/features/sales/components/SaleForm"
@@ -113,7 +113,7 @@ export function ClienteDetailPage() {
         <div className="flex items-center gap-3">
           <PageHeader
             title={customer.nomeCompleto}
-            description={`${customer.whatsapp} · Cliente desde ${customer.clienteDesde}`}
+            description={`${customer.whatsapp} · Cliente desde ${formatCustomerDate(customer.clienteDesde)}`}
           />
           <Badge className="mt-1" variant={customer.ativo ? "default" : "outline"}>
             {customer.ativo ? "Ativo" : "Inativo"}
@@ -149,7 +149,7 @@ export function ClienteDetailPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xl font-bold text-foreground">
-            {stats.ultimaCompra ?? "—"}
+            {formatCustomerDate(stats.ultimaCompra)}
           </CardContent>
         </Card>
         <Card>

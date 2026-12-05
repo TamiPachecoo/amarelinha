@@ -1,4 +1,6 @@
 import { CollectionPlanning } from "@/features/reports/components/CollectionPlanning"
+import { Link } from "react-router-dom"
+import { customersWithoutRecentPurchases, formatCustomerDate } from "@/features/customers/utils"
 import { Button } from "@/components/ui/button"
 import { useExpensesStore } from "@/features/financial/store/expensesStore"
 import { productGenderLabel } from "@/features/products/types"
@@ -125,6 +127,8 @@ export function ReportsPage() {
   const products = useProductsStore((state) => state.products)
   const customers = useCustomersStore((state) => state.customers)
 
+  const inactiveCustomers = customersWithoutRecentPurchases(customers, sales)
+
   const [lifespanSearch, setLifespanSearch] = useState("")
   const [lifespanStatus, setLifespanStatus] = useState<typeof ALL | GiroStatus>(ALL)
   const [financialMonths, setFinancialMonths] = useState(12)
@@ -237,6 +241,7 @@ export function ReportsPage() {
             <TabsTrigger value="estoque">📦 Estoque</TabsTrigger>
             <TabsTrigger value="ciclo-vida">⏳ Ciclo de Vida dos Produtos</TabsTrigger>
             <TabsTrigger value="promocoes">🏷️ Vendas e Promoções</TabsTrigger>
+            <TabsTrigger value="clientes">Clientes</TabsTrigger>
           </TabsList>
         </div>
 
@@ -483,6 +488,38 @@ export function ReportsPage() {
               </TableBody>
             </Table>
           </div>
+        </TabsContent>
+        <TabsContent value="clientes" className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold">Clientes sem compras nos últimos 30 dias</h2>
+            <p className="text-sm text-muted-foreground">{inactiveCustomers.length} cliente(s). Inclui cadastros com mais de 30 dias que ainda não compraram.</p>
+          </div>
+          {inactiveCustomers.length === 0 ? (
+            <p className="rounded-lg border p-4 text-sm text-muted-foreground">Nenhum cliente encontrado para esse período.</p>
+          ) : (
+            <div className="rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Cliente</TableHead>
+                    <TableHead>WhatsApp</TableHead>
+                    <TableHead>Última compra</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {inactiveCustomers.map(({ customer, lastPurchase }) => (
+                    <TableRow key={customer.id}>
+                      <TableCell className="font-medium">
+                        <Link className="underline" to={`/clientes/${customer.id}`}>{customer.nomeCompleto}</Link>
+                      </TableCell>
+                      <TableCell>{customer.whatsapp || "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap">{lastPurchase ? formatCustomerDate(lastPurchase) : "Nunca comprou"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>

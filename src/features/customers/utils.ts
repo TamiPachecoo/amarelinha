@@ -75,3 +75,41 @@ export function customerStats(customer: Customer, sales: Sale[], products: Produ
     numeroDeFilhos: customer.filhos.length,
   }
 }
+
+export function compareCustomerNames(a: Customer, b: Customer): number {
+  return a.nomeCompleto.trim().localeCompare(b.nomeCompleto.trim(), "pt-BR", { sensitivity: "base" })
+}
+
+function calendarDate(value?: string | null): string | undefined {
+  return value?.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0]
+}
+
+export function formatCustomerDate(value?: string | null): string {
+  const date = calendarDate(value)
+  if (!date) return "—"
+  const [year, month, day] = date.split("-")
+  return `${day}/${month}/${year}`
+}
+
+const brazilDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short" })
+
+export function customersWithoutRecentPurchases(customers: Customer[], sales: Sale[], now = new Date()) {
+  const today = brazilDate.format(now)
+  const cutoff = new Date(`${today}T00:00:00Z`)
+  cutoff.setUTCDate(cutoff.getUTCDate() - 30)
+  const cutoffDate = cutoff.toISOString().slice(0, 10)
+  const lastPurchase = new Map<string, string>()
+
+  for (const sale of sales) {
+    const date = calendarDate(sale.data)
+    if (date && date <= today && date > (lastPurchase.get(sale.clienteId) ?? "")) {
+      lastPurchase.set(sale.clienteId, date)
+    }
+  }
+
+  return [...customers].sort(compareCustomerNames).flatMap((customer) => {
+    const last = lastPurchase.get(customer.id)
+    const referenceDate = last ?? calendarDate(customer.clienteDesde)
+    return referenceDate && referenceDate < cutoffDate ? [{ customer, lastPurchase: last }] : []
+  })
+}

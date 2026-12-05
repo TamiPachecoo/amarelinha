@@ -26,6 +26,8 @@ import type { CustomerFormValues } from "@/features/customers/schemas/customerSc
 import type { ChildFormValues } from "@/features/customers/schemas/childSchema"
 import { useCustomersStore } from "@/features/customers/store/customersStore"
 
+import { compareCustomerNames, formatCustomerDate } from "@/features/customers/utils"
+
 export function ClientesPage() {
   const navigate = useNavigate()
   const customers = useCustomersStore((state) => state.customers)
@@ -35,13 +37,13 @@ export function ClientesPage() {
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
-    if (!term) return customers
-    return customers.filter(
+    const matching = customers.filter(
       (customer) =>
-        customer.nomeCompleto.toLowerCase().includes(term) ||
+        !term || customer.nomeCompleto.toLowerCase().includes(term) ||
         customer.whatsapp.includes(term) ||
         customer.email.toLowerCase().includes(term)
     )
+    return matching.sort(compareCustomerNames)
   }, [customers, search])
 
   function handleAdd(values: CustomerFormValues, filhos: ChildFormValues[]) {
@@ -98,7 +100,7 @@ export function ClientesPage() {
                   <TableCell className="text-muted-foreground">{customer.whatsapp}</TableCell>
                   <TableCell className="text-muted-foreground">{customer.email}</TableCell>
                   <TableCell className="text-right">{customer.filhos.length}</TableCell>
-                  <TableCell className="text-muted-foreground">{customer.clienteDesde}</TableCell>
+                  <TableCell className="text-muted-foreground">{formatCustomerDate(customer.clienteDesde)}</TableCell>
                   <TableCell>
                     <Badge variant={customer.ativo ? "default" : "outline"}>
                       {customer.ativo ? "Ativo" : "Inativo"}
