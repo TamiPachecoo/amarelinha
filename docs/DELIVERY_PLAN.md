@@ -21,13 +21,13 @@ Informe a distância total em quilômetros e o preço por quilômetro (R$/km). A
 
 ## Contato do motorista e envio pelo WhatsApp
 
-Cadastre o nome e o WhatsApp do motorista com DDD. Selecione o contato e confira a sequência das paradas antes de abrir a conversa. A mensagem numera os endereços na ordem de entrega, incluindo bairro, cidade e complemento quando disponíveis. A vendedora revisa a mensagem e confirma o envio no WhatsApp.
+Cadastre o nome e o WhatsApp do motorista com DDD. Selecione o contato e confira a sequência das paradas antes de abrir a conversa. A mensagem lista os endereços na ordem da rota e os números dos pedidos para identificar as sacolas. A lista de produtos de cada pedido fica na fila, para a separação. A vendedora revisa a mensagem e confirma o envio no WhatsApp.
 
 ## Versão para teste
 
 Marque **Entrega** ao registrar uma venda ou criar uma malinha. O endereço principal do cadastro vem selecionado quando disponível. A vendedora pode escolher outro endereço ou cadastrar um novo ali mesmo. No perfil da cliente, a seção **Endereços de entrega** guarda endereços como casa, trabalho e família, com um horário preferido por endereço. O endereço e o horário confirmados ficam registrados na venda ou na malinha.
 
-Na página **Entregas**, selecione as entregas na ordem desejada. A mensagem do WhatsApp e a rota do Google Maps usam os endereços confirmados nessa ordem. Para estimar o custo, consulte no Google Maps a quilometragem da retirada até a última entrega e informe a distância e o preço por km. Cada parada tem um link do Waze na fila e na mensagem de WhatsApp. Os contatos dos motoristas ficam guardados neste navegador.
+Na página **Entregas**, selecione as entregas na ordem desejada. A mensagem do WhatsApp e a rota do Google Maps usam os endereços confirmados nessa ordem. Para estimar o custo, consulte no Google Maps a quilometragem da retirada até a última entrega e informe a distância e o preço por km. Cada parada tem um link do Waze na fila. Os contatos dos motoristas ficam guardados neste navegador.
 
 A reserva de paradas por rota, o acompanhamento dos estados de entrega e o histórico de novas tentativas continuam planejados.
 

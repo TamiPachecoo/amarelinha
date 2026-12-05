@@ -67,11 +67,12 @@ export function DeliveriesPage() {
         const sale = items.find((item) => item.delivery)
         if (!sale?.delivery) return []
         const reference = saleGroupKey(sale.id).slice(0, 8).toUpperCase()
-        const source = "Venda #" + reference + " · " + formatCustomerDate(sale.data)
-        return [{ id: sale.id, customerId: sale.clienteId, source, delivery: sale.delivery, items: items.map(itemLabel) }]
+        const orderNumber = "Venda #" + reference
+        const source = orderNumber + " · " + formatCustomerDate(sale.data)
+        return [{ id: sale.id, customerId: sale.clienteId, source, orderNumber, delivery: sale.delivery, items: items.map(itemLabel) }]
       }),
       ...malinhas.flatMap((malinha) => malinha.delivery && malinha.status !== "fechada" ? [{
-        id: malinha.id, customerId: malinha.clienteId, source: "Malinha " + malinha.numero, delivery: malinha.delivery, items: malinha.itens.map(itemLabel),
+        id: malinha.id, customerId: malinha.clienteId, source: "Malinha " + malinha.numero, orderNumber: "Malinha " + malinha.numero, delivery: malinha.delivery, items: malinha.itens.map(itemLabel),
       }] : []),
     ].map((order) => ({ ...order, customer: customerById.get(order.customerId) ?? "Cliente" }))
   }, [customers, sales, malinhas, products])
@@ -97,14 +98,9 @@ export function DeliveriesPage() {
   const km = Number(distance.replace(",", "."))
   const estimate = routeKey && distance.trim() && rate.trim() && km >= 0 && pricePerKm >= 0 ? km * pricePerKm : undefined
   const wazeLinks = routeAddresses.map((address) => "https://waze.com/ul?" + new URLSearchParams({ q: address, navigate: "yes" }))
-  const stops = queuedStops.map(({ address, orders }) => [
-    address,
-    ...orders.map(({ customer, source, delivery, items }) => [
-      customer + " · " + source,
-      delivery.preferredTime && "Horário preferido: " + delivery.preferredTime,
-      ...items.map((item) => "• " + item),
-    ].filter(Boolean).join("\n")),
-  ].join("\n"))
+  const stops = queuedStops.map(({ address, orders }) =>
+    address + "\n" + orders.map(({ orderNumber }) => orderNumber).join("\n")
+  )
   const mapLinks = []
   // Google Maps supports up to three intermediate waypoints in mobile browsers.
   for (let start = 0; start < routeAddresses.length; start += 4) {
@@ -114,8 +110,7 @@ export function DeliveriesPage() {
     if (segment.length > 1) params.set("waypoints", segment.slice(0, -1).join("|"))
     mapLinks.push(`https://www.google.com/maps/dir/?${params.toString()}`)
   }
-  const greeting = name.trim() ? `Olá, ${name.trim()}!` : "Olá!"
-  const message = [`${greeting} Segue a rota de entregas da Amarelinha:`, `Retirada: ${pickupAddress}`, ...stops.map((address, index) => `${index + 1}. ${address}\nWaze: ${wazeLinks[index]}`)].join("\n\n")
+  const message = ["Rota de entregas da Amarelinha", `Retirada: ${pickupAddress}`, ...stops.map((address, index) => `${index + 1}. ${address}`)].join("\n\n")
 
   function saveDriver() {
     const updated = [...drivers.filter((driver) => driver.phone !== whatsapp), { name: name.trim(), phone: whatsapp }]

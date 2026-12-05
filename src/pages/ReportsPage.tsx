@@ -118,6 +118,34 @@ function downloadReport(filename: string, rows: Array<Array<string | number>>) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+function ReportBarChart({ title, data, currency = false }: {
+  title: string
+  data: { label: string; value: number }[]
+  currency?: boolean
+}) {
+  return (
+    <section className="rounded-xl border border-border bg-card p-4">
+      <h2 className="mb-3 font-semibold">{title}</h2>
+      {data.some(({ value }) => value > 0) ? (
+        <div className="max-h-96 min-w-0 overflow-y-auto">
+          <div className="min-w-0" style={{ height: Math.max(105, data.length * 34 + 32) }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data} layout="vertical" margin={{ right: 16 }}>
+                <CartesianGrid horizontal={false} strokeDasharray="3 3" className="stroke-border" />
+                <XAxis type="number" allowDecimals={currency} tickFormatter={currency ? formatBRL : undefined} fontSize={11} />
+                <YAxis type="category" dataKey="label" width={105} fontSize={11} interval={0}
+                  tickFormatter={(label: string) => label.length > 16 ? label.slice(0, 15) + "…" : label} />
+                <Tooltip formatter={(value) => currency ? formatBRL(Number(value)) : Number(value).toLocaleString("pt-BR")} />
+                <Bar dataKey="value" name={currency ? "Valor" : "Total"} fill="var(--brand-green)" radius={[0, 4, 4, 0]} maxBarSize={22} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      ) : <p className="text-sm text-muted-foreground">Sem dados para os filtros selecionados.</p>}
+    </section>
+  )
+}
+
 const MONTH_OPTIONS = [3, 6, 12, 24]
 
 export function ReportsPage() {
@@ -178,6 +206,24 @@ export function ReportsPage() {
         && (lifespanStatus === ALL || row.status === lifespanStatus)
     })
   }, [lifespan, lifespanSearch, lifespanStatus, stockDimensions])
+
+  const stockChart = filteredCategoriaStock.map((row) => ({ label: row.categoria, value: row.quantidade }))
+  const lifecycleCounts = new Map<GiroStatus, number>()
+  for (const row of filteredLifespan) lifecycleCounts.set(row.status, (lifecycleCounts.get(row.status) ?? 0) + 1)
+  const lifecycleChart = Array.from(lifecycleCounts, ([status, value]) => ({ label: giroStatusLabel[status], value }))
+  const monthlySales = new Map<string, number>()
+  for (const row of filteredPromoSales) {
+    const month = row.data.slice(0, 7)
+    monthlySales.set(month, (monthlySales.get(month) ?? 0) + row.total)
+  }
+  const salesChart = Array.from(monthlySales).sort(([a], [b]) => b.localeCompare(a)).map(([month, value]) => ({
+    label: month.slice(5) + "/" + month.slice(0, 4), value,
+  }))
+  const neverPurchased = inactiveCustomers.filter(({ lastPurchase }) => !lastPurchase).length
+  const customersChart = [
+    { label: "Já compraram", value: inactiveCustomers.length - neverPurchased },
+    { label: "Nunca compraram", value: neverPurchased },
+  ]
 
   const financialCards = [
     {
@@ -298,6 +344,7 @@ export function ReportsPage() {
               </SelectContent>
             </Select>
           </div>
+          <ReportBarChart title="Peças em estoque por categoria" data={stockChart} />
           <div className="rounded-lg border border-border">
             <Table>
               <TableHeader>
@@ -360,6 +407,7 @@ export function ReportsPage() {
             </Select>
           </div>
 
+          <ReportBarChart title="Registros de produto e tamanho por status de giro" data={lifecycleChart} />
           <Button type="button" variant="outline" disabled={!filteredLifespan.length} onClick={() => downloadReport("giro-de-estoque.csv", [
             ["Produto", "Categoria", "Marca", "Tamanho", "Gênero", "Dias em estoque", "Estoque atual", "Vendidos", "Última venda", "Status"],
             ...filteredLifespan.map((row) => [row.nome, row.categoria, row.marca, row.tamanho ?? "", productGenderLabel[row.genero],
@@ -430,6 +478,7 @@ export function ReportsPage() {
             onChange={(e) => setPromoSearch(e.target.value)}
             className="sm:max-w-xs"
           />
+          <ReportBarChart title="Valor das vendas por mês" data={salesChart} currency />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               {filteredPromoSales.reduce((sum, row) => sum + row.quantidade, 0)} peça(s) · {formatBRL(filteredPromoSales.reduce((sum, row) => sum + row.total, 0))}
@@ -494,6 +543,7 @@ export function ReportsPage() {
             <h2 className="text-lg font-semibold">Clientes sem compras nos últimos 30 dias</h2>
             <p className="text-sm text-muted-foreground">{inactiveCustomers.length} cliente(s). Inclui cadastros com mais de 30 dias que ainda não compraram.</p>
           </div>
+          <ReportBarChart title="Histórico dos clientes sem compras recentes" data={customersChart} />
           {inactiveCustomers.length === 0 ? (
             <p className="rounded-lg border p-4 text-sm text-muted-foreground">Nenhum cliente encontrado para esse período.</p>
           ) : (
