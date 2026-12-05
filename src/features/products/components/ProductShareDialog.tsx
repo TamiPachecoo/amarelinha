@@ -2,8 +2,6 @@ import { useState } from "react"
 import { jsPDF } from "jspdf"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { useCustomersStore } from "@/features/customers/store/customersStore"
 import type { Product } from "@/features/products/types"
 import { formatBRL } from "@/features/products/utils"
 
@@ -77,14 +75,9 @@ async function buildCatalog(products: Product[]): Promise<File> {
 }
 
 export function ProductShareDialog({ products, onClose }: { products: Product[]; onClose: () => void }) {
-  const customers = useCustomersStore((state) => state.customers)
-  const [phone, setPhone] = useState("")
   const [file, setFile] = useState<File>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const digits = phone.replace(/\D/g, "")
-  const whatsapp = digits.length === 10 || digits.length === 11 ? `55${digits}` : digits
-  const validPhone = /^55\d{10,11}$/.test(whatsapp) || (phone.startsWith("+") && /^[1-9]\d{7,14}$/.test(digits))
   const canShare = file && navigator.canShare?.({ files: [file] })
 
   async function prepare() {
@@ -132,33 +125,18 @@ export function ProductShareDialog({ products, onClose }: { products: Product[];
             <li key={product.id}>{product.nome} · {formatBRL(sellingPrice(product))}{!product.foto && " · Sem foto"}</li>
           ))}
         </ul>
-        <label className="space-y-2 text-sm">
-          Cliente cadastrado
-          <select className="block w-full rounded-md border bg-background px-2 py-2" defaultValue="" onChange={(event) => setPhone(customers.find((customer) => customer.id === event.target.value)?.whatsapp ?? "")}>
-            <option value="">Escolher cliente</option>
-            {customers.filter((customer) => customer.whatsapp).map((customer) => (
-              <option key={customer.id} value={customer.id}>{customer.nomeCompleto}</option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-2 text-sm">
-          Número do WhatsApp
-          <Input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="DDD + número ou +código do país" />
-        </label>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {file ? (
           <>
             <p className="text-sm text-muted-foreground">
-              {canShare ? "Ao compartilhar o PDF, escolha WhatsApp e selecione o cliente." : "Baixe o PDF e anexe-o à conversa no WhatsApp."}
+              {canShare ? "Ao compartilhar o PDF, escolha WhatsApp e selecione a conversa." : "Baixe o PDF e anexe-o à conversa no WhatsApp."}
             </p>
             <div className="flex flex-wrap gap-2">
               {canShare && <Button type="button" onClick={() => void share()}>Compartilhar PDF</Button>}
               <Button type="button" variant="outline" onClick={download}>Baixar PDF</Button>
-              {validPhone && (
-                <Button asChild variant="outline">
-                  <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent("Olá! Segue a seleção de produtos da Amarelinha.")}`} target="_blank" rel="noopener noreferrer">Abrir conversa</a>
-                </Button>
-              )}
+              <Button asChild variant="outline">
+                <a href="https://wa.me/" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+              </Button>
             </div>
           </>
         ) : <Button type="button" disabled={busy} onClick={() => void prepare()}>{busy ? "Preparando…" : "Preparar catálogo"}</Button>}
